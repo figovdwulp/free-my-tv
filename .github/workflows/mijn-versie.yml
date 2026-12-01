@@ -1,0 +1,70 @@
+# Builds this fork's own FreeMyTV.apk (picks open in Stremio, Videoland in Videoland, the Continue Watching button) and
+# puts it on the release "mijn-versie", so it downloads from the Releases page without any tools on the computer.
+# The TMDB key isn't built in: it's typed on the TV (Home Settings > TMDB key), as with the official release.
+# Signing: with the secrets FREEMYTV_KEYSTORE_B64 and FREEMYTV_KEYSTORE_PASS the same key every time (updates install
+# over the old one); without them build.sh makes a new key per build, so the old app must be uninstalled first.
+name: Mijn versie
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mijn-versie
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: FreeMyTV.apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android SDK (build-tools 34, android-34)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/sdk" \
+            "build-tools;34.0.0" "platforms;android-34" > /dev/null
+          echo "ANDROID_HOME=$RUNNER_TEMP/sdk" >> "$GITHUB_ENV"
+      - name: Settings (Rotterdam, Netherlands, Stremio)
+        run: |
+          cp config.example.properties config.properties
+          sed -i \
+            -e 's/^tmdb_region=.*/tmdb_region=NL/' \
+            -e 's/^latitude=.*/latitude=51.9225/' \
+            -e 's/^longitude=.*/longitude=4.4792/' \
+            -e 's/^city=.*/city=Rotterdam/' \
+            -e 's/^open_in_stremio=.*/open_in_stremio=true/' \
+            -e 's/^currency=.*/currency=EUR/' \
+            -e 's/^temperature=.*/temperature=C/' \
+            config.properties
+          grep -E '^(tmdb_region|city|open_in_stremio|currency|temperature)=' config.properties
+      - name: Signing key (if set)
+        env:
+          KEYSTORE_B64: ${{ secrets.FREEMYTV_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.FREEMYTV_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "FREEMYTV_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "FREEMYTV_KEYSTORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
+            echo "Signing with the saved key"
+          else
+            echo "No saved key: build.sh makes a new one"
+          fi
+      - name: Build
+        run: ./build.sh
+      - name: Release "mijn-versie"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete mijn-versie --yes --cleanup-tag || true
+          gh release create mijn-versie FreeMyTV.apk --target "$GITHUB_SHA" --prerelease \
+            --title "Mijn versie ($(date -u +%Y-%m-%d))" \
+            --notes "Eigen build: tips openen in Stremio (Videoland in Videoland), populaire nieuwe films en series ongeacht de dienst, en een Verder kijken-knop rechtsboven. Installeren: adb install -r FreeMyTV.apk"

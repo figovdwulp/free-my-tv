@@ -110,6 +110,7 @@ final class Recs {
         {"crunchyroll", "crunchyroll", "com.crunchyroll.crunchyroid"},
         {"now tv", "now", "com.bskyb.nowtv.beta"},     // UK: Sky's NOW (TMDB: "Now TV", "Now TV Cinema")
         {"oneplay", "oneplay", "net.cme.voyo.cz.tvapp"},    // Czechia: Voyo and O2 TV became Oneplay, same app
+        {"videoland", "videoland", "nl.rtl.videoland.v2"},  // Netherlands: RTL's Videoland
         // Germany (TMDB's watch providers for DE)
         {"ard mediathek", "ard", "de.swr.avp.ard.tv"},
         {"zdf", "zdf", "com.zdf.android.mediathek"},
@@ -156,6 +157,7 @@ final class Recs {
         SERVICE_NAME.put("crunchyroll", "Crunchyroll");
         SERVICE_NAME.put("now", "NOW");
         SERVICE_NAME.put("oneplay", "Oneplay");
+        SERVICE_NAME.put("videoland", "Videoland");
         SERVICE_NAME.put("ard", "ARD Mediathek");
         SERVICE_NAME.put("zdf", "ZDF");
         SERVICE_NAME.put("arte", "ARTE");
@@ -735,7 +737,10 @@ final class Recs {
         }
         byName = found;
         writeByName(found);
-        if (services.isEmpty()) throw new IOException(any ? NO_APPS : NO_KNOWN_APPS);
+        // Stremio for everything (open_in_stremio with Stremio on the TV): the picks are what's popular and new anywhere,
+        // not only on the TV's own apps, and they open in Stremio (titles on Videoland open there instead).
+        final boolean everywhere = stremio();
+        if (services.isEmpty() && !everywhere) throw new IOException(any ? NO_APPS : NO_KNOWN_APPS);
         // Signed in to Trakt: what they're in the middle of comes first, then their watchlist and Trakt's
         // recommendations; what they've watched stays out. Trakt failing leaves the picks as they'd be without it.
         // The list keeps the account it was made with (0: none, and always outside :home), so a list the screensaver's
@@ -756,7 +761,10 @@ final class Recs {
         }
         StringBuilder ids = new StringBuilder();
         for (int id : services.keySet()) ids.append(ids.length() == 0 ? "" : "|").append(id);
-        String common = "&language=" + lang() + "&watch_region=" + REGION + "&with_watch_monetization_types=" + WATCH_TYPES + "&include_adult=false"
+        String common = everywhere
+                ? "&language=" + lang() + "&include_adult=false&sort_by=popularity.desc"
+                        + (Prefs.hideAnimation() ? "&without_genres=" + ANIMATION : "")
+                : "&language=" + lang() + "&watch_region=" + REGION + "&with_watch_monetization_types=" + WATCH_TYPES + "&include_adult=false"
                 + "&sort_by=popularity.desc&with_watch_providers=" + URLEncoder.encode(ids.toString(), "UTF-8")
                 + (Prefs.hideAnimation() ? "&without_genres=" + ANIMATION : "");
         // 1. Trending this week (TMDB goes by what people are watching and searching for right now), only what is
@@ -777,8 +785,8 @@ final class Recs {
             }
         }
         // 2. Recent releases on the TV's services: movies from the past year and shows with a new episode in the
-        //    past 3 months.
-        JSONArray movies = get("/discover/movie?vote_count.gte=30&primary_release_date.gte=" + day(-365)
+        //    past 3 months. Everywhere: the most popular movies of the past half year (cinema and streaming alike).
+        JSONArray movies = get("/discover/movie?vote_count.gte=30&primary_release_date.gte=" + day(everywhere ? -183 : -365)
                 + "&primary_release_date.lte=" + day(0) + common).getJSONArray("results");
         JSONArray shows = get("/discover/tv?vote_count.gte=20&air_date.gte=" + day(-90) + "&air_date.lte=" + day(0)
                 + common).getJSONArray("results");
@@ -1009,6 +1017,18 @@ final class Recs {
                 }
             }
         }
+        // Stremio for everything: a title Videoland has opens in Videoland (Stremio often lacks those), wherever else it is.
+        boolean everywhere = stremio();
+        for (String type : new String[] {"flatrate", "ads", "free"}) {
+            JSONArray list = !everywhere || br == null ? null : br.optJSONArray(type);
+            for (int i = 0; list != null && i < list.length(); i++) {
+                String[] s = service(list.getJSONObject(i).optString("provider_name"), list.getJSONObject(i).optInt("provider_id"));
+                if (s != null && s[1].equals("videoland") && installed(s[2])) {
+                    p.app = s[1];
+                    p.pkg = s[2];
+                }
+            }
+        }
         if (p.app != null) parts.add(name(p.app));
         if (p.tag != null) parts.add(0, p.tag);
         JSONObject ext = o.optJSONObject("external_ids");
@@ -1019,6 +1039,12 @@ final class Recs {
             p.app = "nuvio";
             p.pkg = nuvio;
             p.link = nuvioLink(p.kind, p.id);
+        } else if (everywhere && imdb.startsWith("tt") && !"videoland".equals(p.app)) {
+            // Everything else opens in Stremio, also what none of the TV's apps has: no service switch decides it.
+            p.servicePkg = null;
+            p.app = "stremio";
+            p.pkg = STREMIO;
+            p.link = "stremio:///detail/" + (p.kind.equals("movie") ? "movie" : "series") + "/" + imdb;
         } else if (p.app != null && stremio() && imdb.startsWith("tt")) {
             p.servicePkg = p.pkg;
             p.app = "stremio";

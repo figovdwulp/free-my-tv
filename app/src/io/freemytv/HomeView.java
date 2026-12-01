@@ -190,6 +190,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     // scrolls, Z_WATCH) or nothing. Its texts are measured once per list and its pictures decoded once (WatchArt), so
     // drawing the row costs no more than the picks.
     private String topMode = Prefs.TOP_PICKS;
+    /** The Continue Watching button's choice over Home Settings' Top of the screen (null: Home Settings'). */
+    private String topOverride;
     private List<WatchNext.Item> watching = new ArrayList<>();
     private final Spring[] watchFocus = new Spring[WatchNext.MAX];
     private final Spring watchScroll = new Spring(0.32f, 1f, 0);
@@ -2727,6 +2729,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         // Without a full reload, "Last opened first" still reads the list again: an app opened from the screensaver in
         // another process (Android 11 to 12L) changed only the file.
         final List<HomeApps.Item> from = !apps && Prefs.shelfRecent() ? shelf : null;
+        final String forced = topOverride;   // the Continue Watching button's choice, until the home screen starts again
         LOADER.execute(() -> {
             final List<HomeApps.Item> s = apps ? HomeApps.shelf(c, true) : null;
             final List<HomeApps.Item> recent = from != null ? Recent.order(c, from) : null;
@@ -2735,7 +2738,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             final List<HomeApps.Item> o = apps ? HomeApps.others(c) : null;
             final List<HomeApps.Item> top = apps ? HomeApps.topButtons(c) : null;   // they change with Prefs too
             // Only read when it's shown: with the picks or the clock, Continue Watching costs nothing.
-            final String mode = Prefs.topContent();
+            final String mode = forced != null ? forced : Prefs.topContent();
             final boolean allowed = WatchNext.allowed(c);
             final List<WatchNext.Item> w = mode.equals(Prefs.TOP_CONTINUE) ? WatchNext.load(c) : new ArrayList<>();
             handler.post(() -> {
@@ -3377,6 +3380,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
         if (it.kind == HomeApps.INPUTS) {
             openInputs();
+            return;
+        }
+        if (it.kind == HomeApps.WATCH_TOGGLE) {
+            toggleWatch();
             return;
         }
         boolean opened = HomeApps.open(activity, it, this, Math.round(r.left), Math.round(r.top),
@@ -4128,6 +4135,23 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         return topMode.equals(Prefs.TOP_CONTINUE);
     }
 
+    /**
+     * The Continue Watching button: the top switches between the picks and Continue Watching, without changing Home
+     * Settings (the next start of the home screen shows what they chose there). Continue Watching needs its permission
+     * (gone after a reinstall): asked for through the TV's ADB as Home Settings does, then the list is read again.
+     */
+    private void toggleWatch() {
+        String base = Prefs.topContent();
+        String now = topOverride != null ? topOverride : base;
+        String next = now.equals(Prefs.TOP_CONTINUE) ? Prefs.TOP_PICKS : Prefs.TOP_CONTINUE;
+        topOverride = next.equals(base) ? null : next;
+        if (next.equals(Prefs.TOP_CONTINUE) && !WatchNext.allowed(getContext())) {
+            HomeMode.requestWatchGrant(getContext().getApplicationContext());
+            handler.postDelayed(() -> { if (running) reload(); }, 4000);
+        }
+        reload();
+    }
+
     /** What the top shows now (from reload, off the main thread) and, for Continue Watching, its list. */
     private void setTopContent(String mode, List<WatchNext.Item> list, boolean allowed) {
         if (!hiddenNow.isEmpty()) {
@@ -4151,7 +4175,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         watchTitles = null;
         watchIndex = Math.min(watchIndex, Math.max(0, list.size() - 1));
         boolean lost = zone == Z_WATCH && list.isEmpty() || !picksMode() && (zone == Z_CARDS || zone == Z_TOP && topIndex < 3);
-        if (modeChanged || lost) zone = Z_SHELF;
+        // A round button keeps the focus (the Continue Watching button switches back and forth from there).
+        boolean onButton = zone == Z_TOP && topIndex >= 3 && topIndex < 3 + lightButtons.size();
+        if (modeChanged && !onButton || lost) zone = Z_SHELF;
         if (modeChanged) {
             updateCards();
             if (bgTo == null && bgFadeAt == 0) neutralGlass();   // the plain background depends on the mode too
