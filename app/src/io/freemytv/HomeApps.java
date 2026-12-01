@@ -267,8 +267,8 @@ final class HomeApps {
 
     static final String TOP_LIVE = "live", TOP_INPUTS = "inputs", TOP_SETTINGS = "settings", TOP_RECENTS = "recents", TOP_STORE = "store",
             TOP_WATCH = "watch", TOP_SURPRISE = "surprise";
-    static final List<String> TOP_DEFAULT = Collections.unmodifiableList(java.util.Arrays.asList(TOP_SURPRISE, TOP_LIVE, TOP_INPUTS, TOP_SETTINGS));
-    /** What can be a top button: the default four, and Continue Watching, Recent Apps and App Store for whoever adds them. */
+    static final List<String> TOP_DEFAULT = Collections.unmodifiableList(java.util.Arrays.asList(TOP_SURPRISE, TOP_LIVE, TOP_SETTINGS));
+    /** What can be a top button: the default three, HDMI Inputs, and Continue Watching, Recent Apps and App Store for whoever adds them. */
     static final List<String> TOP_ALL = Collections.unmodifiableList(java.util.Arrays.asList(TOP_SURPRISE, TOP_LIVE, TOP_INPUTS, TOP_SETTINGS, TOP_WATCH, TOP_RECENTS, TOP_STORE));
     static final int MAX_TOP = TOP_ALL.size();
 

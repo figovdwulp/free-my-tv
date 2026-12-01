@@ -29,6 +29,8 @@ final class WatchNext {
     /** Declared by apps that write the TV's lists (apps can also write their own rows and Watch Next without it). */
     private static final String WRITE_EPG = "com.android.providers.tv.permission.WRITE_EPG_DATA";
     static final int PER_APP = 2, MAX = 12;
+    /** Older than this (last watched, or first seen) leaves the row: 14 days. */
+    static final long RECENT = 14 * 24 * 3600_000L;
     /** Channel names that mean "continue watching" (apps name their own channel). */
     private static final Set<String> CHANNEL_NAMES = new HashSet<>(java.util.Arrays.asList(
             "continue watching", "seguir viendo", "continuar viendo", "continuar assistindo", "continue assistindo"));
@@ -37,6 +39,8 @@ final class WatchNext {
         String pkg, title, episode;     // episode: "S2 E5" (in the TV's language) or the episode's title, or null
         String app;                     // the app's name, for the card's details line
         long duration, position, engaged;
+        long firstSeen;                 // when the home screen first saw it (for rows that don't say when it was watched)
+        boolean fresh;                  // Watch Next's "new episode" type: a new episode came out
         String intent;
         final Uri pictureUri;
         final String pictureKey, bannerKey;
@@ -91,8 +95,14 @@ final class WatchNext {
         Collections.sort(all, (a, b) -> Long.compare(b.engaged, a.engaged));
         List<Item> out = new ArrayList<>();
         Map<String, Integer> perApp = new HashMap<>();
-        Set<String> seen = new HashSet<>();
+        Set<String> seen = new HashSet<>(), titles = new HashSet<>();
+        long now = System.currentTimeMillis();
         for (Item it : all) {
+            // Only what was watched in the past RECENT (or first seen then, where the app doesn't say), and one card
+            // per series or film (its newest), whatever app it's in.
+            long at = it.engaged > 0 ? it.engaged : it.firstSeen;
+            if (at > 0 && now - at > RECENT) continue;
+            if (!titles.add(it.title.trim().toLowerCase(Locale.ROOT))) continue;
             String key = it.pkg + "|" + (it.intent != null ? it.intent : it.title);
             int n = perApp.containsKey(it.pkg) ? perApp.get(it.pkg) : 0;
             if (n >= PER_APP || !seen.add(key)) continue;
@@ -120,14 +130,16 @@ final class WatchNext {
             String key = it.pkg + "|" + (it.intent != null ? it.intent : it.title + "|" + it.episode);
             Object old = before.get(key);
             // New on the list since the last look (not the very first look): it was just watched.
-            long at = old == null && !before.isEmpty() ? now : 0;
+            long at = old == null && !before.isEmpty() ? now : 0, first = now;
             if (old instanceof String) {
                 String[] v = ((String) old).split("\\|");
                 long pos = v.length > 0 ? parse(v[0]) : -1, was = v.length > 1 ? parse(v[1]) : 0;
                 at = pos == it.position ? was : now;
+                if (v.length > 2 && parse(v[2]) > 0) first = parse(v[2]);
             }
             it.engaged = at;
-            e.putString(key, it.position + "|" + at);
+            it.firstSeen = first;
+            e.putString(key, it.position + "|" + at + "|" + first);
         }
         e.apply();
     }
@@ -269,6 +281,8 @@ final class WatchNext {
                 it.position = number(cur, TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS);
                 it.engaged = number(cur, TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS);
                 it.intent = text(cur, TvContract.WatchNextPrograms.COLUMN_INTENT_URI);
+                it.fresh = number(cur, TvContract.WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE)
+                        == TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_NEW;
                 out.add(it);
             }
         } catch (RuntimeException e) {   // a provider that refuses (no permission on some firmware) means nothing to show

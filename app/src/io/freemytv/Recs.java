@@ -56,6 +56,7 @@ final class Recs {
         String tag;             // Trakt: "Up next: S2 E5", "On your watchlist"…, first in the meta; else null
         int mine;               // Trakt: PROGRESS, LIKED (watchlist, recommended) or 0 (TMDB's)
         float rating;           // TMDB's average score (0 to 10), 0 when unknown; "yt": none
+        String published;       // "yt": when the video came out ("2026-11-30T15:00:12+00:00"); else null
         boolean detailed;
         java.io.File photo;     // one of your own photos (Photos): no title, no caption
     }
@@ -574,6 +575,7 @@ final class Recs {
         fetching = true;
         if (checkTrakt) traktCheckedAt = now;
         io.execute(() -> {
+            fetchGenres();
             if (ytStale) {   // its own try: YouTube failing leaves the picks alone, and the other way round
                 try {
                     fetchYouTube();
@@ -1451,6 +1453,7 @@ final class Recs {
     private void fetchYouTube() throws Exception {
         List<Pick> found = new ArrayList<>();
         Map<Pick, String> published = new HashMap<>();
+        int read = 0;
         for (String channel : Config.YOUTUBE_CHANNELS.split(",")) {
             channel = channel.trim();
             if (!channel.matches("UC[A-Za-z0-9_-]{22}")) continue;
@@ -1461,6 +1464,7 @@ final class Recs {
             c.setInstanceFollowRedirects(false);
             try (InputStream in = c.getInputStream()) {
                 xml = read(in);
+                read++;
             } catch (IOException e) {
                 AppLog.w("youtube: " + channel + ": " + e.getMessage());
                 continue;
@@ -1505,6 +1509,7 @@ final class Recs {
                             p.link = "https://www.youtube.com/watch?v=" + id;
                             p.meta = (author == null ? "YouTube" : author) + youtubeDate(date);
                             p.detailed = true;
+                            p.published = date;
                             found.add(p);
                             published.put(p, date);
                         }
@@ -1518,6 +1523,20 @@ final class Recs {
         Set<String> hidden = Prefs.youtubeHidden(), ids = new HashSet<>();
         for (Pick p : found) ids.add(youtubeId(p));
         if (!found.isEmpty() && hidden.retainAll(ids)) Prefs.setYoutubeHidden(hidden);
+        // Only what's new: the first time, the videos the tab shows then are the start (the oldest of them); from then
+        // on only those and newer ones. Hiding one never brings an older one back, and new uploads join at the top.
+        String since = Prefs.youtubeSince();
+        if (since.isEmpty() && !found.isEmpty()) {
+            int shown = 0;
+            for (Pick p : found) {
+                if (hidden.contains(youtubeId(p))) continue;
+                since = p.published;
+                if (++shown >= Prefs.cards()) break;
+            }
+            if (!since.isEmpty()) Prefs.setYoutubeSince(since);
+        }
+        final String from = since;
+        if (!from.isEmpty()) found.removeIf(p -> p.published.compareTo(from) < 0);
         // The thumbnails of the first unseen ones (a few more than a tab shows, for what comes up after hiding one);
         // a video without one is left out.
         List<Pick> out = new ArrayList<>();
@@ -1541,11 +1560,92 @@ final class Recs {
             out.add(p);
             ready++;
         }
-        if (!out.isEmpty()) youtube = out;
+        if (read > 0) {   // a feed answered: what's left is the whole list (empty when everything was hidden)
+            youtube = out;
+            youtubeLoaded = true;
+        }
         AppLog.w("youtube: " + ready + " videos ready, " + hidden.size() + " hidden");
     }
 
     private static final int YOUTUBE_READY = 3 * MAX_CARDS;
+    private volatile boolean youtubeLoaded;
+
+    /** The feeds were read at least once: an empty tab then means everything was seen. */
+    boolean youtubeLoaded() {
+        return youtubeLoaded;
+    }
+
+    // MARK: - Surprise me, by genre
+
+    /** Surprise me's genres, in this order (TMDB's ids); their names come from TMDB in the TV's language. */
+    static final int[] SURPRISE_GENRES = {28, 35, 53, 27, 18, 878, 80, 10749};
+    private static volatile Map<Integer, String> genreNames = new HashMap<>();
+
+    /** A genre's name in the TV's language, or null while TMDB's list hasn't been read. */
+    static String genreName(int id) {
+        return genreNames.get(id);
+    }
+
+    /** TMDB's movie genres in the TV's language (once per language, on `io`). */
+    private void fetchGenres() {
+        if (!genreNames.isEmpty() && lang().equals(genresLang)) return;
+        try {
+            JSONArray a = get("/genre/movie/list?language=" + lang()).getJSONArray("genres");
+            Map<Integer, String> m = new HashMap<>();
+            for (int i = 0; i < a.length(); i++) {
+                String name = a.getJSONObject(i).optString("name");
+                if (!name.isEmpty()) m.put(a.getJSONObject(i).optInt("id"), Character.toUpperCase(name.charAt(0)) + name.substring(1));
+            }
+            genreNames = m;
+            genresLang = lang();
+        } catch (Exception e) {
+            AppLog.w("genres: " + e.getMessage());
+        }
+    }
+
+    private static volatile String genresLang = "";
+
+    /**
+     * Surprise me: a random movie scored 7 or more by many viewers, out digitally (to stream, rent or buy), of a genre
+     * (0: any), from TMDB; `done` gets it on the main thread, ready to open in Stremio, or null.
+     */
+    void surprise(int genre, java.util.function.Consumer<Pick> done) {
+        io.execute(() -> {
+            Pick found = null;
+            try {
+                if (hasKey(context) && stremio()) {
+                    java.util.Random random = new java.util.Random();
+                    JSONArray results = get("/discover/movie?language=" + lang() + "&include_adult=false&sort_by=popularity.desc"
+                            + "&vote_average.gte=7&vote_count.gte=300&with_release_type=" + DIGITAL + "&release_date.lte=" + day(0)
+                            + (genre > 0 ? "&with_genres=" + genre : "")
+                            + (genre != ANIMATION && Prefs.hideAnimation() ? "&without_genres=" + ANIMATION : "")
+                            + "&page=" + (1 + random.nextInt(5))).getJSONArray("results");
+                    List<JSONObject> list = new ArrayList<>();
+                    for (int i = 0; i < results.length(); i++) list.add(results.getJSONObject(i));
+                    java.util.Collections.shuffle(list, random);
+                    for (int i = 0; i < list.size() && i < 5 && found == null; i++) {
+                        JSONObject o = list.get(i);
+                        String imdb = get("/movie/" + o.optInt("id") + "/external_ids").optString("imdb_id", "");
+                        if (!imdb.startsWith("tt")) continue;
+                        Pick p = new Pick();
+                        p.id = o.optInt("id");
+                        p.kind = "movie";
+                        p.title = o.optString("title");
+                        p.app = "stremio";
+                        p.pkg = STREMIO;
+                        p.link = "stremio:///detail/movie/" + imdb;
+                        p.rating = (float) o.optDouble("vote_average", 0);
+                        p.detailed = true;
+                        found = p;
+                    }
+                }
+            } catch (Exception e) {
+                AppLog.w("surprise: " + e.getMessage());
+            }
+            final Pick pick = found != null ? found : genre == 0 ? surprise() : null;
+            main.post(() -> done.accept(pick));
+        });
+    }
 
     static String youtubeId(Pick p) {
         int at = p.link == null ? -1 : p.link.indexOf("v=");

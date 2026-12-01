@@ -334,6 +334,10 @@ final class Prefs {
 
     /** Single items hidden from Continue Watching (holding OK on a card), as WatchNext.hideKey. */
     /** YouTube videos taken off the YouTube tab by holding OK on them (by video id). */
+    /** The YouTube tab shows videos from this one on ("2026-11-30T15:00:12+00:00"; empty until it first shows some). */
+    static String youtubeSince() { return sp().getString("ytSince", ""); }
+    static void setYoutubeSince(String since) { sp().edit().putString("ytSince", since).apply(); }
+
     static Set<String> youtubeHidden() { return new HashSet<>(sp().getStringSet("ytHidden", new HashSet<>())); }
     static void setYoutubeHidden(Set<String> ids) { putQuietly("ytHidden", ids); }
 

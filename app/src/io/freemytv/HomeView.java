@@ -127,7 +127,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private static int tabsGeneration = -1;
     /** The tabs: Continue Watching (the apps' own row), YouTube, then Explore, Movies, Shows (TMDB's picks). */
     private static final String[] TAB_KIND = {null, "yt", null, "movie", "tv"};
-    private static final int TABS = TAB_KIND.length, WATCH_TAB = 0;
+    private static final int TABS = TAB_KIND.length, WATCH_TAB = 0, YT_TAB = 1;
     private static final int Z_TOP = 4, Z_CARDS = 5, Z_WATCH = 6;
 
     private final Activity activity;
@@ -209,7 +209,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     // Holding OK on a card: a small menu (hide it, open the app, cancel) on its own layer, drawn only while it shows.
     private static final float MENU_W = 720, MENU_PAD = 44, MENU_INSET = 16, MENU_ROW = 76, MENU_STEP = 80, MENU_R = 36;
     private final Spring menu = new Spring(0.26f, 0.86f, 0), menuPick = new Spring(0.22f, 0.9f, 0);
-    private final String[] menuOptions = new String[3];
+    private String[] menuOptions = new String[3];
+    /** What the menu is for: a Continue Watching card (held OK) or Surprise me's genres. */
+    private static final int MENU_WATCH = 0, MENU_SURPRISE = 1;
+    private int menuKind = MENU_WATCH;
+    private int[] menuGenres = new int[0];
+    private final RectF menuFrom = new RectF();   // Surprise me's button: the app opens from it
     private final RectF menuPanel = new RectF();
     private final Set<String> hiddenNow = new HashSet<>();   // hidden this session (a reload already under way may not know)
     private boolean menuOpen;
@@ -793,10 +798,40 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             pickIndex = 0;
             updatePicks();
         }
-        if (tab != 0) selectTab(0);
+        int start = startTab();
+        if (tab != start) selectTab(start);
         retarget(!animated);
         motionDirty = true;
     }
+
+    private boolean waking;
+
+    /** Going to standby: the home screen waits, a little smaller and see-through, for the screen to come back on. */
+    void prepareWake() {
+        animate().cancel();
+        waking = true;
+        setAlpha(0f);
+        setScaleX(0.94f);
+        setScaleY(0.94f);
+        setTranslationY(24 * k);
+    }
+
+    /** The screen came on with the home screen in front: it grows into place with a small bounce, in half a second. */
+    void wakeUp() {
+        if (!waking) return;
+        waking = false;
+        animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(520)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).withLayer().start();
+    }
+
+    /** The tab Home opens on: Continue Watching after watching something in the past day, else YouTube. */
+    private int startTab() {
+        long now = System.currentTimeMillis();
+        for (WatchNext.Item it : watching) if (it.engaged > 0 && now - it.engaged < 24 * 3600_000L) return WATCH_TAB;
+        return YT_TAB;
+    }
+
+    private boolean startChosen;
 
     /** The round buttons at the top right (Settings > Top Buttons), with their names in the current language. */
     private void setLightButtons(List<HomeApps.Item> list) {
@@ -4200,13 +4235,40 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         return greeting;
     }
 
-    /** "Surprise me": a random title scored 7 or more from the picks, opened as its card would be. */
+    /** "Surprise me": its menu, Random and the genres (named in the TV's language once TMDB's list is in). */
     private void surprise(RectF r) {
-        Recs.Pick p = recs.surprise();
-        if (p == null) {
-            showToast(Ui.tr("No picks yet."));
-            return;
+        if (menuOpen || menuTitlePaint == null) return;
+        menuFrom.set(r);
+        List<String> options = new ArrayList<>();
+        List<Integer> genres = new ArrayList<>();
+        options.add(Ui.tr("Random"));
+        for (int id : Recs.SURPRISE_GENRES) {
+            String name = Recs.genreName(id);
+            if (name == null) continue;
+            options.add(name);
+            genres.add(id);
         }
+        menuKind = MENU_SURPRISE;
+        menuItem = null;
+        menuOptions = options.toArray(new String[0]);
+        menuGenres = new int[genres.size()];
+        for (int i = 0; i < menuGenres.length; i++) menuGenres[i] = genres.get(i);
+        menuTitle = Ui.tr("Surprise me");
+        menuSub = Ui.tr("Pick a genre");
+        layoutMenu();
+        menuOpen = true;
+        menuIndex = 0;
+        menuPick.snap(0);
+        menu.target = 1;
+        menuLayer.setVisibility(VISIBLE);
+        menuLayer.invalidate();
+        wake();
+        click.open();
+        spoken.focusMoved();
+    }
+
+    /** Opens the surprise as its card would be, its title in a toast. */
+    private void openSurprise(Recs.Pick p, RectF r) {
         HomeApps.Item it = HomeApps.app(p.pkg, Recs.serviceName(p), p.link);
         showToast(p.title);
         boolean opened = HomeApps.open(activity, it, this, Math.round(r.left), Math.round(r.top),
@@ -4244,6 +4306,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         boolean textChanged = allowed != watchAllowed || !watchLoaded && !mode.equals(Prefs.TOP_NONE);
         watchAllowed = allowed;
         if (!mode.equals(Prefs.TOP_NONE)) watchLoaded = true;
+        if (!startChosen && mode.equals(Prefs.TOP_PICKS)) {   // the home screen's first list: its start tab
+            startChosen = true;
+            watching = list;
+            if (zone != Z_TOP && tab != startTab()) selectTab(startTab());
+        }
         if (!allowed && !watchAsked && mode.equals(Prefs.TOP_PICKS) && tab == WATCH_TAB) {
             watchAsked = true;   // the Continue Watching tab opens first: its permission (gone after a reinstall)
             HomeMode.requestWatchGrant(getContext().getApplicationContext());
@@ -4300,12 +4367,14 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         for (int i = 0; i < n; i++) {
             WatchNext.Item it = watching.get(i);
             watchTitles[i] = TextUtils.ellipsize(it.title, tp, width, TextUtils.TruncateAt.END).toString();
-            StringBuilder meta = new StringBuilder(it.app == null ? "" : it.app);
-            String when = watchedAgo(it.engaged);   // right after the app: it must not be the part that gets cut
-            if (when != null) meta.append(meta.length() > 0 ? " · " : "").append(when);
+            // Short: "New · S2 E5 · 23 min left · watched yesterday" (the picture already says which app).
+            StringBuilder meta = new StringBuilder(it.fresh ? Ui.tr("New") : "");
             if (it.episode != null) meta.append(meta.length() > 0 ? " · " : "").append(it.episode);
             String left = timeLeft(it);
             if (left != null) meta.append(meta.length() > 0 ? " · " : "").append(left);
+            String when = watchedAgo(it.engaged);
+            if (when != null) meta.append(meta.length() > 0 ? " · " : "").append(when);
+            if (meta.length() == 0 && it.app != null) meta.append(it.app);
             watchMetas[i] = TextUtils.ellipsize(meta.toString(), mp, width, TextUtils.TruncateAt.END).toString();
         }
         watchTextsK = k;
@@ -4510,6 +4579,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private void showMenu() {
         if (menuOpen || !canHold() || menuTitlePaint == null) return;
         menuItem = watching.get(watchIndex);
+        menuKind = MENU_WATCH;
+        menuOptions = new String[3];
         float width = (MENU_W - 2 * MENU_PAD) * k;
         String title = menuItem.title + (menuItem.episode != null ? " · " + menuItem.episode : "");
         menuTitle = TextUtils.ellipsize(title, new TextPaint(menuTitlePaint), width, TextUtils.TruncateAt.END).toString();
@@ -4532,7 +4603,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     /** The panel, centered on the screen: title, the app's name (if known) and the three options. */
     private void layoutMenu() {
-        float rows = (MENU_PAD + 34 + (menuSub.isEmpty() ? 0 : 38) + 32 + 2 * MENU_STEP + MENU_ROW + MENU_INSET) * k;
+        float rows = (MENU_PAD + 34 + (menuSub.isEmpty() ? 0 : 38) + 32 + (menuOptions.length - 1) * MENU_STEP + MENU_ROW + MENU_INSET) * k;
         float left = (w - MENU_W * k) / 2, top = (h - rows) / 2;
         menuPanel.set(left, top, left + MENU_W * k, top + rows);
         menuOptionsTop = top + (MENU_PAD + 34 + (menuSub.isEmpty() ? 0 : 38) + 32) * k;
@@ -4610,6 +4681,19 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         WatchNext.Item it = menuItem;
         int choice = menuIndex;
         closeMenu(false);
+        if (menuKind == MENU_SURPRISE) {
+            click.open();
+            int genre = choice == 0 ? 0 : menuGenres[choice - 1];
+            recs.surprise(genre, p -> {
+                if (!running) return;
+                if (p == null) {
+                    showToast(Ui.tr("No picks yet."));
+                    return;
+                }
+                openSurprise(p, menuFrom);
+            });
+            return;
+        }
         if (it == null) return;
         if (choice == 0) {
             click.open();
@@ -4676,7 +4760,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         for (int i = 0; i < menuOptions.length; i++) {
             menuRow(i, tmp);
             float f = Ui.clamp(1 - Math.abs(pick - i));
-            int base = i == 0 ? tone(0xFFD70015, 0xFFFF6961) : ink;   // hiding is the destructive one: red
+            int base = i == 0 && menuKind == MENU_WATCH ? tone(0xFFD70015, 0xFFFF6961) : ink;   // hiding is the destructive one: red
             menuOptionPaint.setColor(Ui.alpha(blend(base, onPill, f), a));
             c.drawText(menuOptions[i], tmp.left + 28 * k, tmp.centerY() + Ui.halfCap(menuOptionPaint), menuOptionPaint);
         }
@@ -4861,6 +4945,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         for (int i = 0; i < slots; i++) if (cardFocus[i].value > 0.02f && (top < 0 || cardFocus[i].value > cardFocus[top].value)) top = i;
         for (int i = 0; i < slots; i++) if (i != top) drawLightCard(c, i);
         if (top >= 0) drawLightCard(c, top);
+        if (tab == YT_TAB && cards.isEmpty() && recs.youtubeLoaded()) {
+            c.drawText(Ui.tr("You're all caught up. New videos from your channels show up here by themselves."),
+                    MARGIN * k, (L_CARDS_TOP + 60) * k, lCardMeta);
+        }
         if (HomeData.coinCount() > 0 || playingTab != null || Football.line() != null) drawQuotes(c);
     }
 

@@ -103,6 +103,7 @@ public class HomeActivity extends Activity {
             return;
         }
         if (home != null) home.resume();
+        if (home != null) home.wakeUp();   // back from standby (or Home after it): the screen comes up softly
         if (liveDark && home != null) {   // the screen came on with the home screen in front
             liveDark = false;
             home.removeCallbacks(powerOnLive);
@@ -118,6 +119,8 @@ public class HomeActivity extends Activity {
             liveDark = power != null && !power.isInteractive();
         }
         if (home != null) home.pause();
+        PowerManager pm = getSystemService(PowerManager.class);
+        if (home != null && pm != null && !pm.isInteractive()) home.prepareWake();   // going to standby
         super.onPause();
     }
 
