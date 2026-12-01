@@ -75,7 +75,7 @@ final class Recs {
     /** How often Trakt is asked whether the account changed (marked watched, the watchlist): one small request. */
     private static final long TRAKT_EVERY = 10 * 60_000L;
     /** Bump when what is saved for each title changes (the saved list is discarded and fetched again). */
-    private static final int CACHE_VERSION = 6;   // 6: lists of up to POOL + TRAKT_MAX
+    private static final int CACHE_VERSION = 7;   // 6: lists of up to POOL + TRAKT_MAX; 7: the year in the details
     /** TMDB's titles in the list (trending, then the new releases), as on main. */
     private static final int POOL = 24;
     /** Trakt's titles in the list: about what the tabs show of them (now(): up to 2 in 5 in progress, 3 in 5 liked). */
@@ -383,7 +383,8 @@ final class Recs {
         java.util.Set<String> seen = new java.util.HashSet<>();
         take(out, seen, progress, 0, Math.max(1, cards * 2 / 5));
         take(out, seen, liked, hour * cards, Math.max(2, cards * 3 / 5));
-        take(out, seen, list, hour * cards, cards);
+        // Stremio for everything: the most popular first, in TMDB's order (the list itself changes every 6 hours).
+        take(out, seen, list, Config.OPEN_IN_STREMIO ? 0 : hour * cards, cards);
         take(out, seen, progress, 0, cards);
         take(out, seen, liked, hour * cards, cards);
         return out;
@@ -767,13 +768,37 @@ final class Recs {
                 : "&language=" + lang() + "&watch_region=" + REGION + "&with_watch_monetization_types=" + WATCH_TYPES + "&include_adult=false"
                 + "&sort_by=popularity.desc&with_watch_providers=" + URLEncoder.encode(ids.toString(), "UTF-8")
                 + (Prefs.hideAnimation() ? "&without_genres=" + ANIMATION : "");
+        // 2 (asked first: trending uses it everywhere). Recent releases on the TV's services: movies from the past year
+        //    and shows with a new episode in the past 3 months. Everywhere: the most popular movies of the past half
+        //    year (cinema and streaming alike).
+        JSONArray movies = get("/discover/movie?vote_count.gte=30&primary_release_date.gte=" + day(everywhere ? -183 : -365)
+                + "&primary_release_date.lte=" + day(0) + common).getJSONArray("results");
+        JSONArray shows = get("/discover/tv?vote_count.gte=20&air_date.gte=" + day(-90) + "&air_date.lte=" + day(0)
+                + common).getJSONArray("results");
+        List<Pick> newMovies = new ArrayList<>(), newShows = new ArrayList<>();
+        for (int i = 0; i < movies.length(); i++) add(newMovies, movies.getJSONObject(i), "movie");
+        for (int i = 0; i < shows.length(); i++) add(newShows, shows.getJSONObject(i), "tv");
+        newMovies.removeIf(x -> watched.contains(key(x)));
+        newShows.removeIf(x -> watched.contains(key(x)));
+        Set<Integer> airing = new HashSet<>();
+        for (int i = 0; i < shows.length(); i++) airing.add(shows.getJSONObject(i).optInt("id"));
         // 1. Trending this week (TMDB goes by what people are watching and searching for right now), only what is
-        //    on one of the TV's services: the details say where (and are then ready).
+        //    on one of the TV's services: the details say where (and are then ready). Everywhere: only what's new,
+        //    movies out in the past half year and shows that started then or have a new episode (airing above).
+        String since = day(-183), today = day(0);
         List<Pick> hotMovies = new ArrayList<>(), hotShows = new ArrayList<>();
         for (String kind : new String[] {"movie", "tv"}) {
             JSONArray hot = get("/trending/" + kind + "/week?language=" + lang()).getJSONArray("results");
             List<Pick> candidates = new ArrayList<>();
-            for (int i = 0; i < hot.length() && i < 20; i++) add(candidates, hot.getJSONObject(i), kind);
+            for (int i = 0; i < hot.length() && i < 20; i++) {
+                JSONObject o = hot.getJSONObject(i);
+                if (everywhere) {
+                    String date = o.optString(kind.equals("movie") ? "release_date" : "first_air_date", "");
+                    boolean recent = date.compareTo(since) >= 0 && date.compareTo(today) <= 0;
+                    if (!recent && !(kind.equals("tv") && airing.contains(o.optInt("id")))) continue;
+                }
+                add(candidates, o, kind);
+            }
             for (Pick pick : candidates) {
                 if (watched.contains(key(pick))) continue;
                 try {
@@ -784,17 +809,6 @@ final class Recs {
                 if (pick.pkg != null) (kind.equals("movie") ? hotMovies : hotShows).add(pick);
             }
         }
-        // 2. Recent releases on the TV's services: movies from the past year and shows with a new episode in the
-        //    past 3 months. Everywhere: the most popular movies of the past half year (cinema and streaming alike).
-        JSONArray movies = get("/discover/movie?vote_count.gte=30&primary_release_date.gte=" + day(everywhere ? -183 : -365)
-                + "&primary_release_date.lte=" + day(0) + common).getJSONArray("results");
-        JSONArray shows = get("/discover/tv?vote_count.gte=20&air_date.gte=" + day(-90) + "&air_date.lte=" + day(0)
-                + common).getJSONArray("results");
-        List<Pick> newMovies = new ArrayList<>(), newShows = new ArrayList<>();
-        for (int i = 0; i < movies.length(); i++) add(newMovies, movies.getJSONObject(i), "movie");
-        for (int i = 0; i < shows.length(); i++) add(newShows, shows.getJSONObject(i), "tv");
-        newMovies.removeIf(x -> watched.contains(key(x)));
-        newShows.removeIf(x -> watched.contains(key(x)));
         // Services with mostly older titles (free ones like Pluto TV) have few or no new ones: their most popular
         // fill the rest, so a tab doesn't show empty cards.
         if (newMovies.size() < MAX_CARDS) {
@@ -856,8 +870,13 @@ final class Recs {
         alternate(list, seen, listMovies, listShows, TRAKT_MAX);
         alternate(list, seen, recMovies, recShows, TRAKT_MAX);
         int ours = list.size();
-        alternate(list, seen, hotMovies, hotShows, ours + POOL);
-        alternate(list, seen, newMovies, newShows, ours + POOL);
+        if (everywhere) {
+            // Trending and the new releases take turns, so both are in the list (trending alone would fill it).
+            alternate(list, seen, interleave(hotMovies, newMovies), interleave(hotShows, newShows), ours + POOL);
+        } else {
+            alternate(list, seen, hotMovies, hotShows, ours + POOL);
+            alternate(list, seen, newMovies, newShows, ours + POOL);
+        }
         if (list.isEmpty()) throw new IOException("TMDB returned no recommendations");
         picks = list;
         traktStamp = account;
@@ -1004,6 +1023,9 @@ final class Recs {
         }
         String length = p.kind.equals("movie") ? runtime(o.optInt("runtime")) : seasons(o.optInt("number_of_seasons"));
         if (length != null) parts.add(length);
+        // The year it came out (a show: of its latest episode), so it's plain how new it is.
+        String date = o.optString(p.kind.equals("movie") ? "release_date" : "last_air_date", "");
+        if (date.length() >= 4 && Character.isDigit(date.charAt(0))) parts.add(date.substring(0, 4));
         JSONObject wp = o.optJSONObject("watch/providers");
         JSONObject br = wp == null ? null : wp.optJSONObject("results") == null ? null : wp.optJSONObject("results").optJSONObject(REGION);
         // A subscription first, then a free service with ads (Pluto TV, Tubi), then a free one: never rent or buy.
