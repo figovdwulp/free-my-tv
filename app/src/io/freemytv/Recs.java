@@ -55,6 +55,7 @@ final class Recs {
         String servicePkg;      // open_in_stremio/-_nuvio: the TV's own app it streams on (pkg is then Stremio's or Nuvio's)
         String tag;             // Trakt: "Up next: S2 E5", "On your watchlist"…, first in the meta; else null
         int mine;               // Trakt: PROGRESS, LIKED (watchlist, recommended) or 0 (TMDB's)
+        float rating;           // TMDB's average score (0 to 10), 0 when unknown; "yt": none
         boolean detailed;
         java.io.File photo;     // one of your own photos (Photos): no title, no caption
     }
@@ -75,7 +76,7 @@ final class Recs {
     /** How often Trakt is asked whether the account changed (marked watched, the watchlist): one small request. */
     private static final long TRAKT_EVERY = 10 * 60_000L;
     /** Bump when what is saved for each title changes (the saved list is discarded and fetched again). */
-    private static final int CACHE_VERSION = 7;   // 6: lists of up to POOL + TRAKT_MAX; 7: the year in the details
+    private static final int CACHE_VERSION = 8;   // 6: lists of up to POOL + TRAKT_MAX; 7: the year in the details; 8: the score
     /** TMDB's titles in the list (trending, then the new releases), as on main. */
     private static final int POOL = 24;
     /** Trakt's titles in the list: about what the tabs show of them (now(): up to 2 in 5 in progress, 3 in 5 liked). */
@@ -83,7 +84,7 @@ final class Recs {
     /** By subscription, with ads (Pluto TV) or free: never rent or buy. */
     private static final String WATCH_TYPES = "flatrate%7Cads%7Cfree";
     /** Images kept on disk: a backdrop and a poster for every title the list can hold. */
-    private static final int FILES = 2 * (POOL + TRAKT_MAX);
+    private static final int FILES = 2 * (POOL + TRAKT_MAX) + MAX_CARDS;   // + the YouTube tab's thumbnails
     /** Pick.mine: what they're in the middle of, and what they'd like (watchlist, Trakt's recommendations). */
     private static final int PROGRESS = 1, LIKED = 2;
     private static final int MANHA = 0, TARDE = 1, NOITE = 2;
@@ -170,6 +171,7 @@ final class Recs {
         SERVICE_NAME.put("amediateka", "Амедиатека");
         SERVICE_NAME.put("wink", "Wink");
         SERVICE_NAME.put("plex", "Plex");
+        SERVICE_NAME.put("youtube", "YouTube");
     }
     /** Country for "what streams where" (config.properties "tmdb_region", e.g. US, GB, BR). */
     static final String REGION = Place.region();
@@ -204,6 +206,9 @@ final class Recs {
     private final Map<String, Backdrop> images = new LinkedHashMap<>(16, 0.75f, true);   // this hour's, built and ready to draw
     private final java.util.Set<String> pending = new java.util.HashSet<>();
     private volatile List<Pick> picks = new ArrayList<>();
+    /** The YouTube tab: the newest videos of youtube_channels (kind "yt"), fetched every YOUTUBE_EVERY. */
+    private volatile List<Pick> youtube = new ArrayList<>();
+    private volatile long youtubeAt;
     private volatile int period = -1;
     private volatile long listAt;
     private volatile boolean fetching;
@@ -365,6 +370,10 @@ final class Recs {
     /** This hour's Prefs.cards(), movies only ("movie") or shows only ("tv"); null = both (the home screen tabs). */
     List<Pick> now(String kind) {
         List<Pick> out = new ArrayList<>();
+        if ("yt".equals(kind)) {   // the YouTube tab: newest first, as many as the other tabs show
+            for (Pick p : youtube) if (out.size() < Prefs.cards()) out.add(p);
+            return out;
+        }
         if (!hasKey(context)) return out;    // no TMDB key: no recommendations
         List<Pick> progress = new ArrayList<>(), liked = new ArrayList<>(), list = new ArrayList<>();
         Map<String, Boolean> have = new HashMap<>();   // one look per app, not per title (this runs every 15 s)
@@ -554,12 +563,21 @@ final class Recs {
         boolean missing = false;
         for (Pick pick : wanted()) missing |= !pick.detailed || !hasImage(pick) || needsLink(pick);
         boolean checkTrakt = !stale && !newTrakt && Trakt.signedIn(context) && (now - traktCheckedAt > TRAKT_EVERY || now < traktCheckedAt);
-        if (!stale && !missing && !checkTrakt && !newTrakt) return;
+        boolean ytStale = youtubeOn() && (now - youtubeAt > YOUTUBE_EVERY || now < youtubeAt || youtube.isEmpty() && now - youtubeAt > 60_000L);
+        if (ytStale) youtubeAt = now;
+        if (!stale && !missing && !checkTrakt && !newTrakt && !ytStale) return;
         keyStamp = stamp;
         traktStamp = trakt;
         fetching = true;
         if (checkTrakt) traktCheckedAt = now;
         io.execute(() -> {
+            if (ytStale) {   // its own try: YouTube failing leaves the picks alone, and the other way round
+                try {
+                    fetchYouTube();
+                } catch (Exception e) {
+                    AppLog.w("youtube: " + e.getMessage());
+                }
+            }
             try {
                 boolean list = stale || newTrakt;
                 if (checkTrakt) {
@@ -763,7 +781,7 @@ final class Recs {
         StringBuilder ids = new StringBuilder();
         for (int id : services.keySet()) ids.append(ids.length() == 0 ? "" : "|").append(id);
         String common = everywhere
-                ? "&language=" + lang() + "&include_adult=false&sort_by=popularity.desc"
+                ? "&language=" + lang() + "&include_adult=false&sort_by=popularity.desc&vote_average.gte=" + MIN_SCORE
                         + (Prefs.hideAnimation() ? "&without_genres=" + ANIMATION : "")
                 : "&language=" + lang() + "&watch_region=" + REGION + "&with_watch_monetization_types=" + WATCH_TYPES + "&include_adult=false"
                 + "&sort_by=popularity.desc&with_watch_providers=" + URLEncoder.encode(ids.toString(), "UTF-8")
@@ -800,6 +818,7 @@ final class Recs {
                     String date = o.optString(kind.equals("movie") ? "release_date" : "first_air_date", "");
                     boolean recent = date.compareTo(since) >= 0 && date.compareTo(today) <= 0;
                     if (!recent && !(kind.equals("tv") && airing.contains(o.optInt("id")))) continue;
+                    if (o.optDouble("vote_average", 0) < MIN_SCORE) continue;   // too low, or no score yet
                     if (kind.equals("movie") && !outDigitally(o.optInt("id"))) continue;   // still only in cinemas
                 }
                 add(candidates, o, kind);
@@ -891,6 +910,9 @@ final class Recs {
         listLanguage = Ui.language;
     }
 
+    /** Everywhere: only titles TMDB's viewers score at least this (0 to 10). */
+    static final double MIN_SCORE = 6.5;
+
     /** TMDB's release types Digital (4) and Physical (5): out to stream, rent or buy, not only in cinemas. */
     private static final String DIGITAL = "4%7C5";
 
@@ -936,6 +958,7 @@ final class Recs {
     private static boolean reuse(Pick p, Map<String, Pick> known) {
         Pick k = known.get(key(p));
         if (k == null) return false;
+        p.rating = k.rating;
         p.title = k.title;
         p.backdrop = k.backdrop;
         p.poster = k.poster;
@@ -1052,6 +1075,9 @@ final class Recs {
         }
         String length = p.kind.equals("movie") ? runtime(o.optInt("runtime")) : seasons(o.optInt("number_of_seasons"));
         if (length != null) parts.add(length);
+        // TMDB's score ("★ 7,8", in the TV's own number format), when enough people gave one.
+        p.rating = (float) o.optDouble("vote_average", 0);
+        if (o.optInt("vote_count") >= 10 && p.rating > 0) parts.add(String.format(Ui.locale(), "\u2605 %.1f", p.rating));
         // The year it came out (a show: of its latest episode), so it's plain how new it is.
         String date = o.optString(p.kind.equals("movie") ? "release_date" : "last_air_date", "");
         if (date.length() >= 4 && Character.isDigit(date.charAt(0))) parts.add(date.substring(0, 4));
@@ -1409,13 +1435,130 @@ final class Recs {
         return out.size() > 8 ? out.subList(0, 8) : out;
     }
 
+    // MARK: - YouTube (the YouTube tab: each channel's public feed, no key or account)
+
+    static final String YOUTUBE_PKG = "com.google.android.youtube.tv";
+    private static final long YOUTUBE_EVERY = 30 * 60_000L;
+
+    static boolean youtubeOn() {
+        return !Config.YOUTUBE_CHANNELS.trim().isEmpty();
+    }
+
+    /** The newest videos (no Shorts) of the channels, at most 2 per channel, newest first, with their thumbnails. */
+    private void fetchYouTube() throws Exception {
+        List<Pick> found = new ArrayList<>();
+        Map<Pick, String> published = new HashMap<>();
+        for (String channel : Config.YOUTUBE_CHANNELS.split(",")) {
+            channel = channel.trim();
+            if (!channel.matches("UC[A-Za-z0-9_-]{22}")) continue;
+            String xml;
+            HttpURLConnection c = (HttpURLConnection) new URL("https://www.youtube.com/feeds/videos.xml?channel_id=" + channel).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(15000);
+            c.setInstanceFollowRedirects(false);
+            try (InputStream in = c.getInputStream()) {
+                xml = read(in);
+            } catch (IOException e) {
+                AppLog.w("youtube: " + channel + ": " + e.getMessage());
+                continue;
+            } finally {
+                c.disconnect();
+            }
+            int taken = 0;
+            org.xmlpull.v1.XmlPullParser x = android.util.Xml.newPullParser();
+            x.setInput(new java.io.StringReader(xml));
+            String id = null, title = null, author = null, date = null, href = null, tag = null;
+            boolean entry = false;
+            for (int ev = x.getEventType(); ev != org.xmlpull.v1.XmlPullParser.END_DOCUMENT; ev = x.next()) {
+                String name = x.getName() == null ? "" : x.getName().substring(x.getName().indexOf(':') + 1);
+                if (ev == org.xmlpull.v1.XmlPullParser.START_TAG) {
+                    tag = name;
+                    if (name.equals("entry")) {
+                        entry = true;
+                        id = title = author = date = href = null;
+                    } else if (entry && name.equals("link") && href == null) {
+                        href = x.getAttributeValue(null, "href");
+                    }
+                } else if (ev == org.xmlpull.v1.XmlPullParser.TEXT && entry && tag != null) {
+                    String t = x.getText().trim();
+                    if (t.isEmpty()) continue;
+                    if (tag.equals("videoId") && id == null) id = t;
+                    else if (tag.equals("title") && title == null) title = t;
+                    else if (tag.equals("name") && author == null) author = t;
+                    else if (tag.equals("published") && date == null) date = t;
+                } else if (ev == org.xmlpull.v1.XmlPullParser.END_TAG) {
+                    tag = null;
+                    if (name.equals("entry")) {
+                        entry = false;
+                        boolean shorts = href != null && href.contains("/shorts/");
+                        if (id != null && title != null && date != null && !shorts && taken < 2) {
+                            taken++;
+                            Pick p = new Pick();
+                            p.id = id.hashCode() & 0x7fffffff;
+                            p.kind = "yt";
+                            p.title = title;
+                            p.backdrop = "https://i.ytimg.com/vi/" + id + "/maxresdefault.jpg";
+                            p.poster = "";
+                            p.app = "youtube";
+                            p.pkg = YOUTUBE_PKG;
+                            p.link = "https://www.youtube.com/watch?v=" + id;
+                            p.meta = (author == null ? "YouTube" : author) + youtubeDate(date);
+                            p.detailed = true;
+                            found.add(p);
+                            published.put(p, date);
+                        }
+                    }
+                }
+            }
+        }
+        // Newest first ("2026-11-30T15:00:12+00:00" sorts as text), then the thumbnails: a video without one is left out.
+        java.util.Collections.sort(found, (a, b) -> published.get(b).compareTo(published.get(a)));
+        List<Pick> out = new ArrayList<>();
+        for (Pick p : found) {
+            if (out.size() >= MAX_CARDS) break;
+            try {
+                download(p);
+            } catch (IOException e) {   // older videos have no maxres thumbnail
+                p.backdrop = p.backdrop.replace("/maxresdefault.jpg", "/hqdefault.jpg");
+                try {
+                    download(p);
+                } catch (IOException e2) {
+                    continue;
+                }
+            }
+            out.add(p);
+        }
+        if (!out.isEmpty()) youtube = out;
+        AppLog.w("youtube: " + out.size() + " videos");
+    }
+
+    /** " · 30 nov." for the card's details line, in the TV's language; empty if the date can't be read. */
+    private static String youtubeDate(String iso) {
+        try {
+            java.util.Date d = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(iso);
+            return " \u00B7 " + new java.text.SimpleDateFormat("d MMM", Ui.locale()).format(d);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** "Surprise me": a random title from the list that viewers score 7 or more, ready to open; null if there's none. */
+    Pick surprise() {
+        List<Pick> good = new ArrayList<>();
+        Map<String, Boolean> have = new HashMap<>();
+        for (Pick p : picks) {
+            if (p.detailed && p.pkg != null && p.rating >= 7f && p.id > 0 && have.computeIfAbsent(p.pkg, this::installed)) good.add(p);
+        }
+        return good.isEmpty() ? null : good.get(new java.util.Random().nextInt(good.size()));
+    }
+
     // MARK: - Images (TMDB originals on disk, up to 24 so the whole list fits; this hour's kept ready in memory)
 
     private void download(Pick p) throws IOException {
         File f = imageFile(p);
         if (!f.exists()) fetchFile(f, p.id < 0
                 ? plexOpen("/photo/:/transcode?width=1920&height=1080&minSize=1&url=" + URLEncoder.encode(p.backdrop, "UTF-8"))
-                : (HttpURLConnection) new URL(IMAGES + p.backdrop).openConnection());
+                : (HttpURLConnection) new URL(p.backdrop.startsWith("https://") ? p.backdrop : IMAGES + p.backdrop).openConnection());
         File poster = posterFile(p);
         if (poster == null || poster.exists()) return;
         try {   // the narrow cards: without a poster they crop the backdrop
@@ -1547,7 +1690,8 @@ final class Recs {
                         .put("poster", p.poster == null ? "" : p.poster).put("link", p.link == null ? "" : p.link)
                         .put("meta", p.meta).put("app", p.app == null ? "" : p.app).put("pkg", p.pkg == null ? "" : p.pkg)
                         .put("servicePkg", p.servicePkg == null ? "" : p.servicePkg)
-                        .put("tag", p.tag == null ? "" : p.tag).put("mine", p.mine).put("detailed", p.detailed));
+                        .put("tag", p.tag == null ? "" : p.tag).put("mine", p.mine).put("detailed", p.detailed)
+                        .put("rating", p.rating));
             }
             SharedPreferences.Editor e = cache.edit().putString("picks", a.toString()).putInt("period", period).putLong("listAt", listAt)
                     .putString("traktActivity", traktActivity).putLong("traktStamp", traktStamp)
@@ -1581,6 +1725,7 @@ final class Recs {
             p.tag = o.optString("tag").isEmpty() ? null : o.optString("tag");
             p.mine = o.optInt("mine");
             p.detailed = o.optBoolean("detailed");
+            p.rating = (float) o.optDouble("rating", 0);
             out.add(p);
         }
         return out;

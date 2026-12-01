@@ -296,11 +296,13 @@ final class Prefs {
 
     // MARK: - City
 
-    static String city() { return sp().getString("city", Place.city()).trim(); }
-    static String latitude() { return sp().getString("latitude", Place.latitude()); }
-    static String longitude() { return sp().getString("longitude", Place.longitude()); }
+    // lock_city=true: the city of config.properties, always (Home Settings > City changes nothing).
+    static String city() { return Config.LOCK_CITY ? Place.city().trim() : sp().getString("city", Place.city()).trim(); }
+    static String latitude() { return Config.LOCK_CITY ? Place.latitude() : sp().getString("latitude", Place.latitude()); }
+    static String longitude() { return Config.LOCK_CITY ? Place.longitude() : sp().getString("longitude", Place.longitude()); }
 
     static void setCity(String name, String latitude, String longitude) {
+        if (Config.LOCK_CITY) return;
         sp().edit().putString("city", name).putString("latitude", latitude).putString("longitude", longitude).apply();
         version++;
     }
