@@ -50,7 +50,7 @@ jobs:
             -e 's/^temperature=.*/temperature=C/' \
             -e 's/^show_crypto=.*/show_crypto=false/' \
             -e 's/^greeting_name=.*/greeting_name=Figo/' \
-            -e 's/^youtube_channels=.*/youtube_channels=UC72_FRBE63kbHDYeKgc5HDg,UCDogdKl7t7NHzQ95aEwkdMw,UCJ0JDgznXcUTJ4B2ODB06nw,UCpp3cHR9TWVyXqL1AVw4XkA,UCc9CjaAjsMMvaSghZB7-Kog/' \
+            -e 's/^youtube_channels=.*/youtube_channels=UC72_FRBE63kbHDYeKgc5HDg,UCDogdKl7t7NHzQ95aEwkdMw,UCJ0JDgznXcUTJ4B2ODB06nw,UCpp3cHR9TWVyXqL1AVw4XkA,UCc9CjaAjsMMvaSghZB7-Kog,UCUdSZo5iaDyVp4fZAo16VFQ/' \
             config.properties
           grep -E '^(tmdb_region|city|open_in_stremio|currency|temperature|greeting_name|youtube_channels)=' config.properties
       - name: Football key (if set)
