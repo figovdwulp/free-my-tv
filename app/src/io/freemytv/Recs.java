@@ -771,8 +771,12 @@ final class Recs {
         // 2 (asked first: trending uses it everywhere). Recent releases on the TV's services: movies from the past year
         //    and shows with a new episode in the past 3 months. Everywhere: the most popular movies of the past half
         //    year (cinema and streaming alike).
-        JSONArray movies = get("/discover/movie?vote_count.gte=30&primary_release_date.gte=" + day(everywhere ? -183 : -365)
-                + "&primary_release_date.lte=" + day(0) + common).getJSONArray("results");
+        // Everywhere: out digitally (to stream, rent or buy) in the past half year, so nothing that's only in cinemas.
+        JSONArray movies = get(everywhere
+                ? "/discover/movie?vote_count.gte=30&with_release_type=" + DIGITAL + "&release_date.gte=" + day(-183)
+                        + "&release_date.lte=" + day(0) + common
+                : "/discover/movie?vote_count.gte=30&primary_release_date.gte=" + day(-365)
+                        + "&primary_release_date.lte=" + day(0) + common).getJSONArray("results");
         JSONArray shows = get("/discover/tv?vote_count.gte=20&air_date.gte=" + day(-90) + "&air_date.lte=" + day(0)
                 + common).getJSONArray("results");
         List<Pick> newMovies = new ArrayList<>(), newShows = new ArrayList<>();
@@ -796,6 +800,7 @@ final class Recs {
                     String date = o.optString(kind.equals("movie") ? "release_date" : "first_air_date", "");
                     boolean recent = date.compareTo(since) >= 0 && date.compareTo(today) <= 0;
                     if (!recent && !(kind.equals("tv") && airing.contains(o.optInt("id")))) continue;
+                    if (kind.equals("movie") && !outDigitally(o.optInt("id"))) continue;   // still only in cinemas
                 }
                 add(candidates, o, kind);
             }
@@ -812,7 +817,8 @@ final class Recs {
         // Services with mostly older titles (free ones like Pluto TV) have few or no new ones: their most popular
         // fill the rest, so a tab doesn't show empty cards.
         if (newMovies.size() < MAX_CARDS) {
-            JSONArray more = get("/discover/movie?vote_count.gte=30" + common).getJSONArray("results");
+            JSONArray more = get("/discover/movie?vote_count.gte=30" + common
+                    + (everywhere ? "&with_release_type=" + DIGITAL + "&release_date.lte=" + day(0) : "")).getJSONArray("results");
             for (int i = 0; i < more.length(); i++) add(newMovies, more.getJSONObject(i), "movie");
         }
         if (newShows.size() < MAX_CARDS) {
@@ -883,6 +889,29 @@ final class Recs {
         period = p;
         listAt = System.currentTimeMillis();
         listLanguage = Ui.language;
+    }
+
+    /** TMDB's release types Digital (4) and Physical (5): out to stream, rent or buy, not only in cinemas. */
+    private static final String DIGITAL = "4%7C5";
+
+    /** Whether the movie is out digitally (or on disc) somewhere by today: false while it's only in cinemas. */
+    private boolean outDigitally(int id) {
+        try {
+            String today = day(0);
+            JSONArray countries = get("/movie/" + id + "/release_dates").getJSONArray("results");
+            for (int i = 0; i < countries.length(); i++) {
+                JSONArray dates = countries.getJSONObject(i).optJSONArray("release_dates");
+                for (int j = 0; dates != null && j < dates.length(); j++) {
+                    JSONObject d = dates.getJSONObject(j);
+                    String at = d.optString("release_date", "");
+                    int type = d.optInt("type");
+                    if ((type == 4 || type == 5) && at.length() >= 10 && at.substring(0, 10).compareTo(today) <= 0) return true;
+                }
+            }
+        } catch (Exception e) {
+            AppLog.w("recs: release dates of " + id + ": " + e.getMessage());
+        }
+        return false;
     }
 
     /** A Trakt title ("movie:603") with its details, added to `out` when it's on one of the TV's services. */
