@@ -1057,7 +1057,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             status.invalidate();
             // Once a minute: the greeting follows the hour, and Tonight live its match.
             if (picksMode()) heroLayer.invalidate();
-            Football.refresh(getContext(), () -> { if (running) heroLayer.invalidate(); });
+            Football.refresh(getContext(), () -> {
+                if (!running) return;
+                heroLayer.invalidate();
+                appsStale = true;   // the top buttons read the match again (its TiviMate button)
+                reload();
+            });
             if (hero != null && hero.clock) {
                 refreshHero(false);
                 heroLayer.invalidate();

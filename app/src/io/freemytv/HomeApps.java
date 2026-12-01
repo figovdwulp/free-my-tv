@@ -303,8 +303,17 @@ final class HomeApps {
             }
             items.add(item);
         }
+        // Tonight live: on a match day, a first button with the match as its name, opening TiviMate to watch it.
+        String match = Football.line();
+        if (match != null && c != null && launchIntent(c.getPackageManager(), TIVIMATE) != null) {
+            Item live = action(APP, "tonight", match, "live_tv");
+            live.pkg = TIVIMATE;
+            items.add(0, live);
+        }
         return items;
     }
+
+    static final String TIVIMATE = "ar.tvplayer.tv";
 
     /** Home Settings > Live TV button: the input it opens instead of Live TV, while the TV still lists it; else null. */
     static Item liveButtonInput(Context c) {
