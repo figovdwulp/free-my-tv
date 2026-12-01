@@ -291,7 +291,9 @@ final class HomeApps {
             Item item = topButton(key);
             Item box = TOP_LIVE.equals(key) && c != null ? liveButtonInput(c) : null;
             if (box != null) {   // Home Settings > Live TV button: an HDMI input, under its own name
-                item = action(INPUT, TOP_LIVE, box.label, "live_tv");
+                // The device's own icon when its name says what it is ("PlayStation 5": a controller), else Live TV's.
+                String symbol = deviceSymbol(box.label);
+                item = action(INPUT, TOP_LIVE, box.label, symbol.equals("hdmi") ? "live_tv" : symbol);
                 item.inputId = box.inputId;
                 item.number = box.number;
             }

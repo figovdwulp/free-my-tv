@@ -333,6 +333,10 @@ final class Prefs {
     static void setWatchOff(Set<String> packages) { putQuietly("watchOff", packages); }
 
     /** Single items hidden from Continue Watching (holding OK on a card), as WatchNext.hideKey. */
+    /** YouTube videos taken off the YouTube tab by holding OK on them (by video id). */
+    static Set<String> youtubeHidden() { return new HashSet<>(sp().getStringSet("ytHidden", new HashSet<>())); }
+    static void setYoutubeHidden(Set<String> ids) { putQuietly("ytHidden", ids); }
+
     static Set<String> watchHidden() { return new HashSet<>(sp().getStringSet("watchHidden", new HashSet<>())); }
     static void setWatchHidden(Set<String> keys) { putQuietly("watchHidden", keys); }
 
@@ -514,9 +518,9 @@ final class Prefs {
         put("inputsOrder", sb.toString());
     }
 
-    /** The inputs Settings > Inputs hides; none until it's used. */
+    /** The inputs Settings > Inputs hides; until it's used, config.properties' hidden_inputs (none by default). */
     static List<String> inputsHidden() {
-        String v = sp().getString("inputsHidden", "");
+        String v = sp().getString("inputsHidden", Config.HIDDEN_INPUTS);
         List<String> out = new ArrayList<>();
         for (String p : v.split(",")) if (!p.isEmpty()) out.add(p);
         return out;

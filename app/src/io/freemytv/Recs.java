@@ -84,7 +84,7 @@ final class Recs {
     /** By subscription, with ads (Pluto TV) or free: never rent or buy. */
     private static final String WATCH_TYPES = "flatrate%7Cads%7Cfree";
     /** Images kept on disk: a backdrop and a poster for every title the list can hold. */
-    private static final int FILES = 2 * (POOL + TRAKT_MAX) + MAX_CARDS;   // + the YouTube tab's thumbnails
+    private static final int FILES = 2 * (POOL + TRAKT_MAX) + 3 * MAX_CARDS;   // + the YouTube tab's thumbnails
     /** Pick.mine: what they're in the middle of, and what they'd like (watchlist, Trakt's recommendations). */
     private static final int PROGRESS = 1, LIKED = 2;
     private static final int MANHA = 0, TARDE = 1, NOITE = 2;
@@ -371,7 +371,10 @@ final class Recs {
     List<Pick> now(String kind) {
         List<Pick> out = new ArrayList<>();
         if ("yt".equals(kind)) {   // the YouTube tab: newest first, as many as the other tabs show
-            for (Pick p : youtube) if (out.size() < Prefs.cards()) out.add(p);
+            Set<String> hidden = Prefs.youtubeHidden();
+            for (Pick p : youtube) {
+                if (out.size() < Prefs.cards() && !hidden.contains(youtubeId(p)) && hasImage(p)) out.add(p);
+            }
             return out;
         }
         if (!hasKey(context)) return out;    // no TMDB key: no recommendations
@@ -1464,7 +1467,6 @@ final class Recs {
             } finally {
                 c.disconnect();
             }
-            int taken = 0;
             org.xmlpull.v1.XmlPullParser x = android.util.Xml.newPullParser();
             x.setInput(new java.io.StringReader(xml));
             String id = null, title = null, author = null, date = null, href = null, tag = null;
@@ -1491,8 +1493,7 @@ final class Recs {
                     if (name.equals("entry")) {
                         entry = false;
                         boolean shorts = href != null && href.contains("/shorts/");
-                        if (id != null && title != null && date != null && !shorts && taken < 2) {
-                            taken++;
+                        if (id != null && title != null && date != null && !shorts) {
                             Pick p = new Pick();
                             p.id = id.hashCode() & 0x7fffffff;
                             p.kind = "yt";
@@ -1511,11 +1512,22 @@ final class Recs {
                 }
             }
         }
-        // Newest first ("2026-11-30T15:00:12+00:00" sorts as text), then the thumbnails: a video without one is left out.
+        // Newest first ("2026-11-30T15:00:12+00:00" sorts as text). Hidden ones stay hidden while their channel
+        // still lists them (the feed has a channel's 15 newest); the rest of that list is forgotten.
         java.util.Collections.sort(found, (a, b) -> published.get(b).compareTo(published.get(a)));
+        Set<String> hidden = Prefs.youtubeHidden(), ids = new HashSet<>();
+        for (Pick p : found) ids.add(youtubeId(p));
+        if (!found.isEmpty() && hidden.retainAll(ids)) Prefs.setYoutubeHidden(hidden);
+        // The thumbnails of the first unseen ones (a few more than a tab shows, for what comes up after hiding one);
+        // a video without one is left out.
         List<Pick> out = new ArrayList<>();
+        int ready = 0;
         for (Pick p : found) {
-            if (out.size() >= MAX_CARDS) break;
+            if (hidden.contains(youtubeId(p))) {
+                out.add(p);
+                continue;
+            }
+            if (ready >= YOUTUBE_READY) break;
             try {
                 download(p);
             } catch (IOException e) {   // older videos have no maxres thumbnail
@@ -1527,9 +1539,28 @@ final class Recs {
                 }
             }
             out.add(p);
+            ready++;
         }
         if (!out.isEmpty()) youtube = out;
-        AppLog.w("youtube: " + out.size() + " videos");
+        AppLog.w("youtube: " + ready + " videos ready, " + hidden.size() + " hidden");
+    }
+
+    private static final int YOUTUBE_READY = 3 * MAX_CARDS;
+
+    static String youtubeId(Pick p) {
+        int at = p.link == null ? -1 : p.link.indexOf("v=");
+        return at < 0 ? "" : p.link.substring(at + 2);
+    }
+
+    /** Takes a video off the YouTube tab (held OK on it); with few left, the feed is read again soon. */
+    void hideYouTube(Pick p) {
+        Set<String> hidden = Prefs.youtubeHidden();
+        if (!hidden.add(youtubeId(p))) return;
+        Prefs.setYoutubeHidden(hidden);
+        int left = 0;
+        for (Pick v : youtube) if (!hidden.contains(youtubeId(v)) && hasImage(v)) left++;
+        if (left < MAX_CARDS) youtubeAt = 0;
+        notifyListeners();
     }
 
     /** " · 30 nov." for the card's details line, in the TV's language; empty if the date can't be read. */

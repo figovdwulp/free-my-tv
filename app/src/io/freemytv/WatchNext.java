@@ -82,6 +82,7 @@ final class WatchNext {
         for (long channel : continueChannels(cr, c.getPackageName())) {
             all.addAll(read(cr, TvContract.buildPreviewProgramsUriForChannel(channel)));
         }
+        noteProgress(c, all);
         Set<String> off = Prefs.watchOff(), hidden = Prefs.watchHidden();
         for (java.util.Iterator<Item> i = all.iterator(); i.hasNext(); ) {
             Item it = i.next();
@@ -101,6 +102,42 @@ final class WatchNext {
             if (out.size() >= MAX) break;
         }
         return out;
+    }
+
+    /**
+     * When something was last watched, for the apps whose rows don't say (Stremio's channel has no engagement time):
+     * the moment its position was first seen to change, or it came onto the list, noticed when the home screen reads
+     * the lists (as you come back to it). On the very first look nothing gets a time (0) until it moves, so nothing
+     * claims "watched today" for what was watched before. Only the titles on the lists now are kept.
+     */
+    private static void noteProgress(Context c, List<Item> all) {
+        android.content.SharedPreferences sp = c.getSharedPreferences("watchseen", Context.MODE_PRIVATE);
+        Map<String, ?> before = sp.getAll();
+        android.content.SharedPreferences.Editor e = sp.edit().clear();
+        long now = System.currentTimeMillis();
+        for (Item it : all) {
+            if (it.engaged > 0) continue;
+            String key = it.pkg + "|" + (it.intent != null ? it.intent : it.title + "|" + it.episode);
+            Object old = before.get(key);
+            // New on the list since the last look (not the very first look): it was just watched.
+            long at = old == null && !before.isEmpty() ? now : 0;
+            if (old instanceof String) {
+                String[] v = ((String) old).split("\\|");
+                long pos = v.length > 0 ? parse(v[0]) : -1, was = v.length > 1 ? parse(v[1]) : 0;
+                at = pos == it.position ? was : now;
+            }
+            it.engaged = at;
+            e.putString(key, it.position + "|" + at);
+        }
+        e.apply();
+    }
+
+    private static long parse(String s) {
+        try {
+            return Long.parseLong(s);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     /**

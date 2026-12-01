@@ -472,5 +472,9 @@
  "{time} left": "noch {time}",
  "{url}, code {code}": "{url}, Code {code}",
  "{version} is out: build it again": "{version} ist da: neu bauen",
- "← → to move · OK to drop · Back to cancel": "← → verschieben · OK ablegen · Zurück abbrechen"
+ "← → to move · OK to drop · Back to cancel": "← → verschieben · OK ablegen · Zurück abbrechen",
+ "Live: {match}": "Live: {match}",
+ "Today {time}: {match}": "Heute {time}: {match}",
+ "Video hidden.": "Video ausgeblendet.",
+ "watched {ago}": "gesehen {ago}"
 }

@@ -472,5 +472,9 @@
  "{time} left": "{time} 남음",
  "{url}, code {code}": "{url}, 코드 {code}",
  "{version} is out: build it again": "{version} 출시: 다시 빌드하세요",
- "← → to move · OK to drop · Back to cancel": "← → 이동 · OK 배치 · 뒤로 취소"
+ "← → to move · OK to drop · Back to cancel": "← → 이동 · OK 배치 · 뒤로 취소",
+ "Live: {match}": "생중계: {match}",
+ "Today {time}: {match}": "오늘 {time}: {match}",
+ "Video hidden.": "동영상을 숨겼습니다.",
+ "watched {ago}": "{ago} 시청"
 }

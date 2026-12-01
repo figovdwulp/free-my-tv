@@ -472,5 +472,9 @@
  "{time} left": "{time} lagi",
  "{url}, code {code}": "{url}, kode {code}",
  "{version} is out: build it again": "{version} sudah rilis: build ulang",
- "← → to move · OK to drop · Back to cancel": "← → pindahkan · OK letakkan · Kembali batalkan"
+ "← → to move · OK to drop · Back to cancel": "← → pindahkan · OK letakkan · Kembali batalkan",
+ "Live: {match}": "Langsung: {match}",
+ "Today {time}: {match}": "Hari ini {time}: {match}",
+ "Video hidden.": "Video disembunyikan.",
+ "watched {ago}": "ditonton {ago}"
 }

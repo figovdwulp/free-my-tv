@@ -142,6 +142,9 @@ final class Config {
     static final boolean OPEN_IN_STREMIO = $STREMIO;
     static final boolean OPEN_IN_NUVIO = $NUVIO;
     static final boolean LOCK_CITY = $( [ "$(prop lock_city false)" = "true" ] && echo true || echo false );   // the city can't be changed on the TV
+    static final String HIDDEN_INPUTS = "$(prop hidden_inputs '')";   // Settings > Inputs' hidden ones until it's used ("live,hdmi1")
+    static final String FOOTBALL_KEY = "$(prop football_data_key '')";   // football-data.org: Tonight live
+    static final String FOOTBALL_TEAMS = "$(prop football_teams '')";   // their team ids, comma separated
     static final String GREETING_NAME = "$(prop greeting_name '')";   // "Good evening, <name>" over the picks
     static final String YOUTUBE_CHANNELS = "$(prop youtube_channels '')";   // channel ids (UC…), comma separated: the YouTube tab
 }

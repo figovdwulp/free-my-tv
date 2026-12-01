@@ -472,5 +472,9 @@
  "{time} left": "剩余 {time}",
  "{url}, code {code}": "{url},代码 {code}",
  "{version} is out: build it again": "{version} 已发布：请重新构建",
- "← → to move · OK to drop · Back to cancel": "← → 移动 · OK 放置 · 返回 取消"
+ "← → to move · OK to drop · Back to cancel": "← → 移动 · OK 放置 · 返回 取消",
+ "Live: {match}": "直播：{match}",
+ "Today {time}: {match}": "今天 {time}：{match}",
+ "Video hidden.": "已隐藏视频。",
+ "watched {ago}": "{ago}看过"
 }

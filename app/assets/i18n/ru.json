@@ -472,5 +472,9 @@
  "{time} left": "осталось {time}",
  "{url}, code {code}": "{url}, код {code}",
  "{version} is out: build it again": "Вышла {version}: соберите заново",
- "← → to move · OK to drop · Back to cancel": "← → — переместить · OK — оставить · Назад — отмена"
+ "← → to move · OK to drop · Back to cancel": "← → — переместить · OK — оставить · Назад — отмена",
+ "Live: {match}": "В эфире: {match}",
+ "Today {time}: {match}": "Сегодня {time}: {match}",
+ "Video hidden.": "Видео скрыто.",
+ "watched {ago}": "просмотрено {ago}"
 }

@@ -472,5 +472,9 @@
  "{time} left": "{time} igjen",
  "{url}, code {code}": "{url}, kode {code}",
  "{version} is out: build it again": "{version} er ute: bygg den på nytt",
- "← → to move · OK to drop · Back to cancel": "← → flytt · OK slipp · Tilbake avbryt"
+ "← → to move · OK to drop · Back to cancel": "← → flytt · OK slipp · Tilbake avbryt",
+ "Live: {match}": "Direkte: {match}",
+ "Today {time}: {match}": "I dag {time}: {match}",
+ "Video hidden.": "Video skjult.",
+ "watched {ago}": "sett {ago}"
 }

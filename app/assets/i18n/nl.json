@@ -472,5 +472,9 @@
  "{time} left": "nog {time}",
  "{url}, code {code}": "{url}, code {code}",
  "{version} is out: build it again": "{version} is uit: bouw hem opnieuw",
- "← → to move · OK to drop · Back to cancel": "← → verplaatsen · OK neerzetten · Terug annuleren"
+ "← → to move · OK to drop · Back to cancel": "← → verplaatsen · OK neerzetten · Terug annuleren",
+ "Live: {match}": "Nu live: {match}",
+ "Today {time}: {match}": "Vandaag {time}: {match}",
+ "Video hidden.": "Video verborgen.",
+ "watched {ago}": "{ago} gekeken"
 }

@@ -472,5 +472,9 @@
  "{time} left": "mancano {time}",
  "{url}, code {code}": "{url}, codice {code}",
  "{version} is out: build it again": "È uscita la {version}: ricompilala",
- "← → to move · OK to drop · Back to cancel": "← → sposta · OK rilascia · Indietro annulla"
+ "← → to move · OK to drop · Back to cancel": "← → sposta · OK rilascia · Indietro annulla",
+ "Live: {match}": "In diretta: {match}",
+ "Today {time}: {match}": "Oggi {time}: {match}",
+ "Video hidden.": "Video nascosto.",
+ "watched {ago}": "visto {ago}"
 }

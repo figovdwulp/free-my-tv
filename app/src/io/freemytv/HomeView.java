@@ -125,9 +125,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private static final int L_INK = 0xFF1D1D1F, L_DIM = 0xFF6E6E73, L_FAINT = 0xFF8E8E93;
     private static String[] tabs;
     private static int tabsGeneration = -1;
-    /** The tabs: Explore, Movies, Shows (TMDB's picks), Continue Watching (the apps' own row) and YouTube. */
-    private static final String[] TAB_KIND = {null, "movie", "tv", null, "yt"};
-    private static final int TABS = TAB_KIND.length, WATCH_TAB = 3;
+    /** The tabs: Continue Watching (the apps' own row), YouTube, then Explore, Movies, Shows (TMDB's picks). */
+    private static final String[] TAB_KIND = {null, "yt", null, "movie", "tv"};
+    private static final int TABS = TAB_KIND.length, WATCH_TAB = 0;
     private static final int Z_TOP = 4, Z_CARDS = 5, Z_WATCH = 6;
 
     private final Activity activity;
@@ -816,7 +816,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     /** The tab names, made again only when the language changes (they are drawn on every frame). */
     private static String[] tabs() {
         if (tabsGeneration != Ui.generation) {
-            tabs = new String[] {Ui.tr("Explore"), Ui.tr("Movies"), Ui.tr("Shows"), Ui.tr("Continue Watching"), "YouTube"};
+            tabs = new String[] {Ui.tr("Continue Watching"), "YouTube", Ui.tr("Explore"), Ui.tr("Movies"), Ui.tr("Shows")};
             tabsGeneration = Ui.generation;
         }
         return tabs;
@@ -1055,6 +1055,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (updateClock()) {
             layoutStatus();
             status.invalidate();
+            // Once a minute: the greeting follows the hour, and Tonight live its match.
+            if (picksMode()) heroLayer.invalidate();
+            Football.refresh(getContext(), () -> { if (running) heroLayer.invalidate(); });
             if (hero != null && hero.clock) {
                 refreshHero(false);
                 heroLayer.invalidate();
@@ -1792,6 +1795,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     }
 
     /** Coin logo + price in the configured currency, in a row at the right end of the tab bar. */
+    private String matchText;
+    private float matchWidth;
+
     private void drawQuotes(Canvas c) {
         boolean clock = clockMode();
         // At the right margin, under the round buttons: the shelf's glass is narrower and centred with few apps.
@@ -1818,7 +1824,19 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         // One read of the list, so n always matches the coins drawn below.
         int[] coins = HomeData.active();
         int n = coins.length;
-        if (n == 0) { text.setColor(textColor); return; }
+        if (n == 0) {
+            // Tonight live takes the quotes' place on the tab row when there are no coins: measured once per line.
+            String match = clock ? null : Football.line();
+            if (match != null) {
+                if (!match.equals(matchText)) {
+                    matchText = match;
+                    matchWidth = text.measureText(match);
+                }
+                c.drawText(match, right - matchWidth, (L_TABBAR_TOP + L_TABBAR_H / 2) * k + Ui.halfCap(text), text);
+            }
+            text.setColor(textColor);
+            return;
+        }
         // Measured once per set of prices: this row is redrawn on every frame of the cards' focus animation, and
         // measuring text there cost ~3 ms a frame on a Mi Box 3.
         Quotes q = quotes;
@@ -3118,7 +3136,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                         okDown = true;
                         okHeld = false;
                         handler.removeCallbacks(holdStart);
-                        holdArmed = sheetOpen ? canToggleShelf(gridIndex) : canReorder() || canHold();
+                        holdArmed = sheetOpen ? canToggleShelf(gridIndex) : canReorder() || canHold() || canHideVideo();
                         if (holdArmed) handler.postDelayed(holdStart, HOLD_MS);
                     } else if (okDown && holdArmed && e.isLongPress()) {
                         hold();
@@ -3406,6 +3424,14 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             toggleShelf();
         } else if (canReorder()) {
             startReorder();
+        } else if (canHideVideo()) {
+            handler.removeCallbacks(holdStart);
+            holdArmed = false;
+            okHeld = true;     // the remote's release must not open the video
+            recs.hideYouTube(cards.get(cardIndex));
+            updateCards();
+            retarget(false);
+            showToast(Ui.tr("Video hidden."));
         } else if (canHold()) {
             handler.removeCallbacks(holdStart);
             holdArmed = false;
@@ -4213,6 +4239,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         boolean textChanged = allowed != watchAllowed || !watchLoaded && !mode.equals(Prefs.TOP_NONE);
         watchAllowed = allowed;
         if (!mode.equals(Prefs.TOP_NONE)) watchLoaded = true;
+        if (!allowed && !watchAsked && mode.equals(Prefs.TOP_PICKS) && tab == WATCH_TAB) {
+            watchAsked = true;   // the Continue Watching tab opens first: its permission (gone after a reinstall)
+            HomeMode.requestWatchGrant(getContext().getApplicationContext());
+            handler.postDelayed(() -> { if (running) reload(); }, 4000);
+        }
         if (!modeChanged && !listChanged) {
             if (textChanged) heroDirty = true;
             return;
@@ -4265,6 +4296,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             WatchNext.Item it = watching.get(i);
             watchTitles[i] = TextUtils.ellipsize(it.title, tp, width, TextUtils.TruncateAt.END).toString();
             StringBuilder meta = new StringBuilder(it.app == null ? "" : it.app);
+            String when = watchedAgo(it.engaged);   // right after the app: it must not be the part that gets cut
+            if (when != null) meta.append(meta.length() > 0 ? " · " : "").append(when);
             if (it.episode != null) meta.append(meta.length() > 0 ? " · " : "").append(it.episode);
             String left = timeLeft(it);
             if (left != null) meta.append(meta.length() > 0 ? " · " : "").append(left);
@@ -4272,6 +4305,16 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
         watchTextsK = k;
         watchTextsGen = Ui.generation;
+    }
+
+    /** "watched 5 h ago" (in the TV's language), or null when the time isn't known. */
+    private static String watchedAgo(long at) {
+        long min = (System.currentTimeMillis() - at) / 60_000L;
+        if (at <= 0 || min < 0) return null;
+        String ago = min < 60 ? Ui.trf("{n} min ago", "n", Math.max(1, min))
+                : min < 24 * 60 ? Ui.trf("{n} h ago", "n", min / 60)
+                : Ui.plural("plural|one:{n} day ago|other:{n} days ago", (int) (min / (24 * 60)));
+        return Ui.trf("watched {ago}", "ago", ago);
     }
 
     private static String timeLeft(WatchNext.Item it) {
@@ -4447,6 +4490,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     }
 
     // MARK: - Continue Watching: the menu of a held card
+
+    /** Holding OK on a YouTube tab's video takes it off the tab. */
+    private boolean canHideVideo() {
+        return zone == Z_CARDS && !sheetOpen && !drawerOpen && picksMode() && cardIndex < cards.size()
+                && "yt".equals(cards.get(cardIndex).kind);
+    }
 
     private boolean canHold() {
         return zone == Z_WATCH && !sheetOpen && !drawerOpen && watchShown() && watchIndex < watching.size();
@@ -4761,7 +4810,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (clockMode()) {
             titleRight = 0;
             drawClock(c);
-            if (HomeData.coinCount() > 0 || playingTab != null) drawQuotes(c);
+            if (HomeData.coinCount() > 0 || playingTab != null || Football.line() != null) drawQuotes(c);
             return;
         }
         String hello = picksMode() ? forYou() : Ui.tr("Continue Watching");
@@ -4769,7 +4818,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         titleRight = MARGIN * k + lTitle.measureText(hello);
         if (!picksMode()) {
             if (continueMode()) drawWatchRow(c);
-            if (HomeData.coinCount() > 0 || playingTab != null) drawQuotes(c);
+            if (HomeData.coinCount() > 0 || playingTab != null || Football.line() != null) drawQuotes(c);
             return;
         }
         // Text tabs (the selected one in bold, in the main text color); with focus on the tabs, the selected one gets
@@ -4798,7 +4847,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
         if (tab == WATCH_TAB) {   // the Continue Watching tab: the apps' row where the cards are
             drawWatchRow(c);
-            if (HomeData.coinCount() > 0 || playingTab != null) drawQuotes(c);
+            if (HomeData.coinCount() > 0 || playingTab != null || Football.line() != null) drawQuotes(c);
             return;
         }
         layoutCards();
@@ -4807,7 +4856,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         for (int i = 0; i < slots; i++) if (cardFocus[i].value > 0.02f && (top < 0 || cardFocus[i].value > cardFocus[top].value)) top = i;
         for (int i = 0; i < slots; i++) if (i != top) drawLightCard(c, i);
         if (top >= 0) drawLightCard(c, top);
-        if (HomeData.coinCount() > 0 || playingTab != null) drawQuotes(c);
+        if (HomeData.coinCount() > 0 || playingTab != null || Football.line() != null) drawQuotes(c);
     }
 
     private boolean picksOn() {

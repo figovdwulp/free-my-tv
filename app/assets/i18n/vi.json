@@ -472,5 +472,9 @@
  "{time} left": "còn {time}",
  "{url}, code {code}": "{url}, mã {code}",
  "{version} is out: build it again": "Đã có {version}: hãy build lại",
- "← → to move · OK to drop · Back to cancel": "← → di chuyển · OK đặt · Quay lại hủy"
+ "← → to move · OK to drop · Back to cancel": "← → di chuyển · OK đặt · Quay lại hủy",
+ "Live: {match}": "Trực tiếp: {match}",
+ "Today {time}: {match}": "Hôm nay {time}: {match}",
+ "Video hidden.": "Đã ẩn video.",
+ "watched {ago}": "đã xem {ago}"
 }

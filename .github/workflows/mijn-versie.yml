@@ -41,6 +41,8 @@ jobs:
             -e 's/^longitude=.*/longitude=4.3470/' \
             -e 's/^city=.*/city=Hoogvliet Rotterdam/' \
             -e 's/^lock_city=.*/lock_city=true/' \
+            -e 's/^hidden_inputs=.*/hidden_inputs=live,hdmi1,hdmi2,hdmi3/' \
+            -e 's/^football_teams=.*/football_teams=675,81,64/' \
             -e 's/^open_in_stremio=.*/open_in_stremio=true/' \
             -e 's/^currency=.*/currency=EUR/' \
             -e 's/^temperature=.*/temperature=C/' \
@@ -49,6 +51,16 @@ jobs:
             -e 's/^youtube_channels=.*/youtube_channels=UC72_FRBE63kbHDYeKgc5HDg,UCDogdKl7t7NHzQ95aEwkdMw,UCJ0JDgznXcUTJ4B2ODB06nw,UCpp3cHR9TWVyXqL1AVw4XkA,UCc9CjaAjsMMvaSghZB7-Kog/' \
             config.properties
           grep -E '^(tmdb_region|city|open_in_stremio|currency|temperature|greeting_name|youtube_channels)=' config.properties
+      - name: Football key (if set)
+        env:
+          FOOTBALL_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: |
+          if [ -n "$FOOTBALL_KEY" ]; then
+            printf 'football_data_key=%s\n' "$FOOTBALL_KEY" >> config.properties
+            echo "Tonight live: key set"
+          else
+            echo "Tonight live: no key (FOOTBALL_DATA_KEY), nothing shown"
+          fi
       - name: Signing key (if set)
         env:
           KEYSTORE_B64: ${{ secrets.FREEMYTV_KEYSTORE_B64 }}

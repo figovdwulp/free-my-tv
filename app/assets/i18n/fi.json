@@ -472,5 +472,9 @@
  "{time} left": "{time} jäljellä",
  "{url}, code {code}": "{url}, koodi {code}",
  "{version} is out: build it again": "{version} on julkaistu: rakenna se uudelleen",
- "← → to move · OK to drop · Back to cancel": "← → siirrä · OK pudota · Takaisin peruuta"
+ "← → to move · OK to drop · Back to cancel": "← → siirrä · OK pudota · Takaisin peruuta",
+ "Live: {match}": "Livenä: {match}",
+ "Today {time}: {match}": "Tänään {time}: {match}",
+ "Video hidden.": "Video piilotettu.",
+ "watched {ago}": "katsottu {ago}"
 }

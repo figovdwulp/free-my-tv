@@ -472,5 +472,9 @@
  "{time} left": "quedan {time}",
  "{url}, code {code}": "{url}, código {code}",
  "{version} is out: build it again": "Salió la {version}: vuelve a compilarla",
- "← → to move · OK to drop · Back to cancel": "← → para mover · OK para soltar · Atrás para cancelar"
+ "← → to move · OK to drop · Back to cancel": "← → para mover · OK para soltar · Atrás para cancelar",
+ "Live: {match}": "En directo: {match}",
+ "Today {time}: {match}": "Hoy {time}: {match}",
+ "Video hidden.": "Vídeo oculto.",
+ "watched {ago}": "visto {ago}"
 }
