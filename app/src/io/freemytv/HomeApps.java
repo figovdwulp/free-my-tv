@@ -67,6 +67,8 @@ final class HomeApps {
     static final int WATCH_TOGGLE = 10;
     /** The Surprise me button: opens a random well-scored pick (the home screen handles it). */
     static final int SURPRISE = 11;
+    /** Movie night (Hue): dims the lights and opens a movie (the home screen handles it). */
+    static final int FILM_NIGHT = 12;
     /** Image size of each card (16:9; on screen it shows up to ~330 px wide). */
     static final int TILE_W = 384, TILE_H = 216;
 
@@ -309,6 +311,12 @@ final class HomeApps {
             Item live = action(APP, "tonight", match, "live_tv");
             live.pkg = TIVIMATE;
             items.add(0, live);
+        }
+        // Movie night: next to Surprise me (or first) when the build names a Hue Bridge and a room or zone.
+        if (Hue.on()) {
+            int at = 0;
+            for (int i = 0; i < items.size(); i++) if (TOP_SURPRISE.equals(items.get(i).key)) at = i + 1;
+            items.add(at, action(FILM_NIGHT, "film", Ui.tr("Movie night"), "lightbulb"));
         }
         return items;
     }

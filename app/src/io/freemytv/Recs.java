@@ -134,7 +134,7 @@ final class Recs {
      * With open_in_stremio=true and Stremio on the TV: a pick from one of the TV's apps opens on its page in Stremio
      * (stremio:///detail/<type>/<imdb id>) instead of in that app. Only an Open in: what is picked doesn't change.
      */
-    private static final String STREMIO = "com.stremio.one";
+    static final String STREMIO = "com.stremio.one";
     /**
      * Nuvio (open_in_nuvio): the release APK and Google Play's, the same app. It takes nuvio://tmdb/<type>/<tmdb id>
      * (its DeepLinkParser), not the stremio:// page above, which it reads only for addon installs. Asked before Stremio:

@@ -211,7 +211,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private final Spring menu = new Spring(0.26f, 0.86f, 0), menuPick = new Spring(0.22f, 0.9f, 0);
     private String[] menuOptions = new String[3];
     /** What the menu is for: a Continue Watching card (held OK) or Surprise me's genres. */
-    private static final int MENU_WATCH = 0, MENU_SURPRISE = 1;
+    private static final int MENU_WATCH = 0, MENU_SURPRISE = 1, MENU_FILM = 2;
     private int menuKind = MENU_WATCH;
     private int[] menuGenres = new int[0];
     private final RectF menuFrom = new RectF();   // Surprise me's button: the app opens from it
@@ -3448,7 +3448,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             return;
         }
         if (it.kind == HomeApps.SURPRISE) {
-            surprise(r);
+            surprise(r, false);
+            return;
+        }
+        if (it.kind == HomeApps.FILM_NIGHT) {
+            surprise(r, true);
             return;
         }
         boolean opened = HomeApps.open(activity, it, this, Math.round(r.left), Math.round(r.top),
@@ -4235,8 +4239,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         return greeting;
     }
 
-    /** "Surprise me": its menu, Random and the genres (named in the TV's language once TMDB's list is in). */
-    private void surprise(RectF r) {
+    /**
+     * "Surprise me": its menu, Random and the genres (named in the TV's language once TMDB's list is in). Movie night
+     * has the same menu, and Just the lights at the end (for a movie they pick themselves).
+     */
+    private void surprise(RectF r, boolean film) {
         if (menuOpen || menuTitlePaint == null) return;
         menuFrom.set(r);
         List<String> options = new ArrayList<>();
@@ -4248,12 +4255,13 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             options.add(name);
             genres.add(id);
         }
-        menuKind = MENU_SURPRISE;
+        if (film) options.add(Ui.tr("Just the lights"));
+        menuKind = film ? MENU_FILM : MENU_SURPRISE;
         menuItem = null;
         menuOptions = options.toArray(new String[0]);
         menuGenres = new int[genres.size()];
         for (int i = 0; i < menuGenres.length; i++) menuGenres[i] = genres.get(i);
-        menuTitle = Ui.tr("Surprise me");
+        menuTitle = film ? Ui.tr("Movie night") : Ui.tr("Surprise me");
         menuSub = Ui.tr("Pick a genre");
         layoutMenu();
         menuOpen = true;
@@ -4265,6 +4273,34 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         wake();
         click.open();
         spoken.focusMoved();
+    }
+
+    /**
+     * Movie night's lights, then `then`. The first time it links with the Hue Bridge, whose button must have been
+     * pressed: if it wasn't, nothing opens and a toast says so. A bridge that doesn't answer leaves the lights alone.
+     */
+    private void lightsThen(Runnable then) {
+        Context app = getContext().getApplicationContext();
+        new Thread(() -> {
+            int state;   // 0 linked, 1 button not pressed, 2 bridge not reached
+            try {
+                state = Hue.linked(app) || Hue.link(app) ? 0 : 1;
+            } catch (Exception e) {   // nothing may escape: :home's watchdog counts it as a crash
+                AppLog.w("hue: " + e.getMessage());
+                state = 2;
+            }
+            final int s = state;
+            handler.post(() -> {
+                if (!running) return;
+                if (s == 1) {
+                    showToast(Ui.tr("Press the button on the Hue Bridge, then pick again."));
+                    return;
+                }
+                if (s == 0) FilmNight.start(app);
+                else showToast(Ui.tr("Couldn't reach the Hue Bridge."));
+                then.run();
+            });
+        }, "hue").start();
     }
 
     /** Opens the surprise as its card would be, its title in a toast. */
@@ -4681,17 +4717,30 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         WatchNext.Item it = menuItem;
         int choice = menuIndex;
         closeMenu(false);
-        if (menuKind == MENU_SURPRISE) {
+        if (menuKind == MENU_SURPRISE || menuKind == MENU_FILM) {
             click.open();
+            boolean film = menuKind == MENU_FILM;
+            if (film && choice > menuGenres.length) {   // Just the lights: dimmed, then Stremio to pick from
+                lightsThen(() -> {
+                    HomeApps.Item it2 = HomeApps.app(Recs.STREMIO, "Stremio");
+                    if (!HomeApps.open(activity, it2, this, Math.round(menuFrom.left), Math.round(menuFrom.top),
+                            Math.round(menuFrom.width()), Math.round(menuFrom.height())))
+                        showToast(Ui.trf("Couldn't open {app}.", "app", "Stremio"));
+                });
+                return;
+            }
             int genre = choice == 0 ? 0 : menuGenres[choice - 1];
-            recs.surprise(genre, p -> {
+            Runnable pick = () -> recs.surprise(genre, p -> {
                 if (!running) return;
                 if (p == null) {
                     showToast(Ui.tr("No picks yet."));
+                    if (film) FilmNight.end(getContext().getApplicationContext());
                     return;
                 }
                 openSurprise(p, menuFrom);
             });
+            if (film) lightsThen(pick);
+            else pick.run();
             return;
         }
         if (it == null) return;

@@ -262,6 +262,13 @@
             android:process=":sleep"
             android:exported="false" />
 
+        <!-- Movie night (Hue): follows play and pause while the movie runs in another app. A process of its own, as the
+             sleep timer's. -->
+        <service
+            android:name=".FilmNight"
+            android:process=":movie"
+            android:exported="false" />
+
         <!-- Lets the home screen and the screensaver read what apps are playing (their media sessions); it unbinds itself
              at once, so no process stays up for it. -->
         <service

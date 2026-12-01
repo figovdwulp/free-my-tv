@@ -104,6 +104,7 @@ public class HomeActivity extends Activity {
         }
         if (home != null) home.resume();
         if (home != null) home.wakeUp();   // back from standby (or Home after it): the screen comes up softly
+        if (Hue.on() && Hue.active(this)) FilmNight.end(this);   // back home: movie night is over, the lights as they were
         if (liveDark && home != null) {   // the screen came on with the home screen in front
             liveDark = false;
             home.removeCallbacks(powerOnLive);

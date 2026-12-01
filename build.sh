@@ -97,6 +97,7 @@ lan_server() {   # lan_server <key>: checks it; the host of an http:// one joins
 }
 lan_server immich_server
 lan_server home_assistant_url
+lan_server hue_bridge
 # Keys that would let another app on the TV into the user's own servers stay out of the APK: tools/send_key.py sends
 # them to the TV (Secrets).
 for key in immich_api_key home_assistant_token; do
@@ -145,6 +146,8 @@ final class Config {
     static final String HIDDEN_INPUTS = "$(prop hidden_inputs '')";   // Settings > Inputs' hidden ones until it's used ("live,hdmi1")
     static final String FOOTBALL_KEY = "$(prop football_data_key '')";   // football-data.org: Tonight live
     static final String FOOTBALL_TEAMS = "$(prop football_teams '')";   // their team ids, comma separated
+    static final String HUE_BRIDGE = "$(prop hue_bridge '')";   // Philips Hue Bridge on their network: movie night
+    static final String HUE_ZONE = "$(prop hue_zone '')";   // its room or zone, by name
     static final String GREETING_NAME = "$(prop greeting_name '')";   // "Good evening, <name>" over the picks
     static final String YOUTUBE_CHANNELS = "$(prop youtube_channels '')";   // channel ids (UC…), comma separated: the YouTube tab
 }
