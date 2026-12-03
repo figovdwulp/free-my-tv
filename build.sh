@@ -148,6 +148,8 @@ final class Config {
     static final String FOOTBALL_TEAMS = "$(prop football_teams '')";   // their team ids, comma separated
     static final String HUE_BRIDGE = "$(prop hue_bridge '')";   // Philips Hue Bridge on their network: movie night
     static final String HUE_ZONE = "$(prop hue_zone '')";   // its room or zone, by name
+    static final String HUE_SCENE = "$(prop hue_scene '')";   // the zone's scene for movie night, by name
+    static final String HUE_BRIGHTNESS = "$(prop hue_brightness '12')";   // movie night's brightness, in percent
     static final String GREETING_NAME = "$(prop greeting_name '')";   // "Good evening, <name>" over the picks
     static final String YOUTUBE_CHANNELS = "$(prop youtube_channels '')";   // channel ids (UC…), comma separated: the YouTube tab
 }

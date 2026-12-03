@@ -22,8 +22,9 @@ import java.util.Locale;
 /**
  * Movie night's lights: the person's Philips Hue Bridge on their own network (hue_bridge, through build.sh's lan_server:
  * plain http only to a private address) and one room or zone of it (hue_zone). Linked once by pressing the bridge's
- * button (its user name stays in the app's private files, never in the APK or the log). Dimming first saves each lamp's
- * state, so restoring puts every lamp back as it was. Only off the main thread.
+ * button (its user name stays in the app's private files, never in the APK or the log). Dimming (hue_scene at
+ * hue_brightness) first saves each lamp's state, so restoring puts every lamp back as it was, on or off. Only off the
+ * main thread.
  */
 final class Hue {
     private Hue() {}
@@ -56,24 +57,70 @@ final class Hue {
         return false;
     }
 
-    /** Movie night: saves the lamps' states (once per night), then dims the ones that are on to a warm glow. */
+    /** hue_brightness (a percentage) as the API's 1-254. */
+    private static int brightness() {
+        int pct = 12;
+        try {
+            pct = Integer.parseInt(Config.HUE_BRIGHTNESS.trim().replace("%", ""));
+        } catch (NumberFormatException ignored) {
+        }
+        return Math.max(1, Math.min(254, Math.round(Math.max(1, Math.min(100, pct)) * 254 / 100f)));
+    }
+
+    /**
+     * Movie night: saves the lamps' states (once per night), then recalls hue_scene on the zone at hue_brightness. With
+     * no scene (or none of that name), the lamps that are on dim to a warm glow and the ones that were off stay off.
+     */
     static void dim(Context c) throws Exception {
         String user = readFile(userFile(c));
         if (user.isEmpty()) return;
+        String[] zone = zone(user);   // {group id, lamp ids...}
+        if (zone == null) return;
         JSONObject saved = new JSONObject();
         File savedFile = savedFile(c);
         boolean have = savedFile.exists();
         if (have) saved = new JSONObject(readFile(savedFile));
-        for (String id : zoneLights(user)) {
-            JSONObject state = new JSONObject(call("GET", "/api/" + user + "/lights/" + id, null)).optJSONObject("state");
-            if (state == null) continue;
-            if (!have) saved.put(id, state);
-            if (!state.optBoolean("on")) continue;   // a lamp that was off stays off
-            JSONObject to = new JSONObject().put("bri", 30).put("transitiontime", 20);
-            if (state.has("ct")) to.put("ct", 447);
-            call("PUT", "/api/" + user + "/lights/" + id + "/state", to.toString());
+        List<JSONObject> states = new ArrayList<>();
+        for (int i = 1; i < zone.length; i++) {
+            JSONObject state = new JSONObject(call("GET", "/api/" + user + "/lights/" + zone[i], null)).optJSONObject("state");
+            states.add(state);
+            if (state != null && !have) saved.put(zone[i], state);
         }
-        if (!have) writeFile(savedFile, saved.toString());
+        if (!have) writeFile(savedFile, saved.toString());   // before anything changes: restore always has it
+        int bri = brightness();
+        String scene = scene(user, zone[0]);
+        if (scene != null) {
+            call("PUT", "/api/" + user + "/groups/" + zone[0] + "/action",
+                    new JSONObject().put("scene", scene).put("transitiontime", 20).toString());
+            Thread.sleep(400);
+            call("PUT", "/api/" + user + "/groups/" + zone[0] + "/action",
+                    new JSONObject().put("bri", bri).put("transitiontime", 20).toString());
+            return;
+        }
+        for (int i = 1; i < zone.length; i++) {
+            JSONObject state = states.get(i - 1);
+            if (state == null || !state.optBoolean("on")) continue;   // a lamp that was off stays off
+            JSONObject to = new JSONObject().put("bri", bri).put("transitiontime", 20);
+            if (state.has("ct")) to.put("ct", 447);
+            call("PUT", "/api/" + user + "/lights/" + zone[i] + "/state", to.toString());
+        }
+    }
+
+    /** The id of hue_scene: one made for this zone first, else any scene of that name; null without one. */
+    private static String scene(String user, String group) throws Exception {
+        String want = Config.HUE_SCENE.trim().toLowerCase(Locale.ROOT);
+        if (want.isEmpty()) return null;
+        JSONObject scenes = new JSONObject(call("GET", "/api/" + user + "/scenes", null));
+        String any = null;
+        for (Iterator<String> i = scenes.keys(); i.hasNext(); ) {
+            String id = i.next();
+            JSONObject s = scenes.optJSONObject(id);
+            if (s == null || !s.optString("name").trim().toLowerCase(Locale.ROOT).equals(want)) continue;
+            if (group.equals(s.optString("group"))) return id;
+            if (any == null && s.optString("group").isEmpty()) any = id;
+        }
+        if (any == null) AppLog.w("hue: no scene \"" + Config.HUE_SCENE + "\" in \"" + Config.HUE_ZONE + "\"");
+        return any;
     }
 
     /** Every lamp back as it was before the movie night; `end` also forgets the saved states (the night is over). */
@@ -101,20 +148,23 @@ final class Hue {
         if (end) savedFile.delete();
     }
 
-    /** The lamps of hue_zone (a room or a zone, by its name in the Hue app). */
-    private static List<String> zoneLights(String user) throws Exception {
+    /** hue_zone (a room or a zone, by its name in the Hue app): {its group id, its lamp ids...}; null if it has none. */
+    private static String[] zone(String user) throws Exception {
         JSONObject groups = new JSONObject(call("GET", "/api/" + user + "/groups", null));
-        List<String> out = new ArrayList<>();
         String want = Config.HUE_ZONE.trim().toLowerCase(Locale.ROOT);
         for (Iterator<String> i = groups.keys(); i.hasNext(); ) {
-            JSONObject g = groups.optJSONObject(i.next());
+            String id = i.next();
+            JSONObject g = groups.optJSONObject(id);
             if (g == null || !g.optString("name").trim().toLowerCase(Locale.ROOT).equals(want)) continue;
             JSONArray lights = g.optJSONArray("lights");
-            for (int j = 0; lights != null && j < lights.length(); j++) out.add(lights.getString(j));
-            break;
+            if (lights == null || lights.length() == 0) break;
+            String[] out = new String[lights.length() + 1];
+            out[0] = id;
+            for (int j = 0; j < lights.length(); j++) out[j + 1] = lights.getString(j);
+            return out;
         }
-        if (out.isEmpty()) AppLog.w("hue: no lamps in \"" + Config.HUE_ZONE + "\"");
-        return out;
+        AppLog.w("hue: no lamps in \"" + Config.HUE_ZONE + "\"");
+        return null;
     }
 
     private static String call(String method, String path, String body) throws IOException {
