@@ -53,7 +53,7 @@ public class FilmNight extends Service {
         @Override public void onSessionDestroyed() { follow(); }
     };
 
-    private final MediaSessionManager.OnActiveSessionsChangedListener changed = list -> watch(list);
+    private final MediaSessionManager.OnActiveSessionsChangedListener changed = list -> watch(list, true);
 
     @Override public void onCreate() {
         super.onCreate();
@@ -76,7 +76,8 @@ public class FilmNight extends Service {
             try {
                 sessions = getSystemService(MediaSessionManager.class);
                 sessions.addOnActiveSessionsChangedListener(changed, NowPlaying.component(this), handler);
-                watch(sessions.getActiveSessions(NowPlaying.component(this)));
+                // What was already there (a video left paused) doesn't count: only what changes from now on.
+                watch(sessions.getActiveSessions(NowPlaying.component(this)), false);
             } catch (SecurityException e) {   // no Now Playing permission: the lamps stay dim until the home screen
                 sessions = null;
                 AppLog.w("movie night: can't read what's playing (Now Playing widget off)");
@@ -85,7 +86,7 @@ public class FilmNight extends Service {
         return START_NOT_STICKY;
     }
 
-    private void watch(List<MediaController> list) {
+    private void watch(List<MediaController> list, boolean follow) {
         for (MediaController mc : controllers) mc.unregisterCallback(callback);
         controllers.clear();
         if (list != null) {
@@ -94,7 +95,7 @@ public class FilmNight extends Service {
                 controllers.add(mc);
             }
         }
-        follow();
+        if (follow) follow();
     }
 
     /** Playing anywhere: dim; paused or stopped (after something played): back as they were. */

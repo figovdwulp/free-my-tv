@@ -4718,13 +4718,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (menuKind == MENU_SURPRISE || menuKind == MENU_FILM) {
             click.open();
             boolean film = menuKind == MENU_FILM;
-            if (film && choice > menuGenres.length) {   // Just the lights: dimmed, then Stremio to pick from
-                lightsThen(() -> {
-                    HomeApps.Item it2 = HomeApps.app(Recs.STREMIO, "Stremio");
-                    if (!HomeApps.open(activity, it2, this, Math.round(menuFrom.left), Math.round(menuFrom.top),
-                            Math.round(menuFrom.width()), Math.round(menuFrom.height())))
-                        showToast(Ui.trf("Couldn't open {app}.", "app", "Stremio"));
-                });
+            if (film && choice > menuGenres.length) {   // Just the lights: nothing opens, they pick the app themselves
+                lightsThen(() -> showToast(Ui.tr("Lights set. Pause or Home puts them back.")));
                 return;
             }
             int genre = choice == 0 ? 0 : menuGenres[choice - 1];
