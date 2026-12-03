@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n} weitere",
  ", selected": ", ausgewählt",
  ". In use": ". Aktiv",
  "12 hours": "12 Stunden",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "Der Fernseher wurde aktualisiert; Free My TV ist weiter aktiv.",
  "The TV's factory home screen": "Der Startbildschirm ab Werk",
  "The code expired. Press OK for a new one.": "Der Code ist abgelaufen. OK drücken für einen neuen.",
+ "The doormat has the day off.": "Die Fußmatte hat heute frei.",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "Der Schlüssel bringt die Empfehlungen: was in deinen Streaming-Apps gerade angesagt ist, mit ihren Fotos im Bildschirmschoner.",
  "The key makes a pick open the title's page in its app, where the app allows it.": "Mit dem Schlüssel öffnet ein Tipp die Seite des Titels in seiner App, sofern die App das zulässt.",
  "The key stays on your TV. This page works once, for 5 minutes.": "Der Schlüssel bleibt auf deinem Fernseher. Diese Seite funktioniert einmal, 5 Minuten lang.",
@@ -485,6 +485,7 @@
  "{n} min ago": "vor {n} Min.",
  "{n} min left": "noch {n} Min.",
  "{n} ms": "{n} ms",
+ "{n} on the way": "{n} unterwegs",
  "{on} of {total}": "{on} von {total}",
  "{time} left": "noch {time}",
  "{url}, code {code}": "{url}, Code {code}",

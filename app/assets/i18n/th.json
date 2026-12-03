@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n} เพิ่มเติม",
  ", selected": ", เลือกอยู่",
  ". In use": ". ใช้งานอยู่",
  "12 hours": "12 ชั่วโมง",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "ทีวีอัปเดตแล้ว Free My TV ยังเปิดอยู่",
  "The TV's factory home screen": "หน้าหลักเดิมของทีวี",
  "The code expired. Press OK for a new one.": "รหัสหมดอายุแล้ว กด OK เพื่อรับรหัสใหม่",
+ "The doormat has the day off.": "พรมเช็ดเท้าได้หยุดวันนี้",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "คีย์นี้ใช้สำหรับรายการแนะนำ: สิ่งที่กำลังฮิตในแอปสตรีมมิงของคุณ พร้อมภาพบนสกรีนเซฟเวอร์",
  "The key makes a pick open the title's page in its app, where the app allows it.": "เมื่อมีคีย์นี้ รายการแนะนำจะเปิดหน้าของเรื่องในแอป หากแอปรองรับ",
  "The key stays on your TV. This page works once, for 5 minutes.": "คีย์จะอยู่บนทีวีของคุณ หน้านี้ใช้ได้ครั้งเดียว ภายใน 5 นาที",
@@ -485,6 +485,7 @@
  "{n} min ago": "{n} นาทีที่แล้ว",
  "{n} min left": "เหลือ {n} นาที",
  "{n} ms": "{n} ms",
+ "{n} on the way": "ระหว่างทาง {n}",
  "{on} of {total}": "{on} จาก {total}",
  "{time} left": "เหลือ {time}",
  "{url}, code {code}": "{url}, รหัส {code}",

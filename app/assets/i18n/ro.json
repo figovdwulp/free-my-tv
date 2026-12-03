@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n} în plus",
  ", selected": ", selectat",
  ". In use": ". În uz",
  "12 hours": "12 ore",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "Televizorul a fost actualizat; Free My TV rămâne activ.",
  "The TV's factory home screen": "Ecranul de pornire din fabrică",
  "The code expired. Press OK for a new one.": "Codul a expirat. Apasă OK pentru unul nou.",
+ "The doormat has the day off.": "Preșul are liber azi.",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "Cheia aduce recomandările: ce e în tendințe în aplicațiile tale de streaming, cu fotografiile lor pe screensaver.",
  "The key makes a pick open the title's page in its app, where the app allows it.": "Cu această cheie, o recomandare deschide pagina titlului în aplicație, dacă aplicația permite.",
  "The key stays on your TV. This page works once, for 5 minutes.": "Cheia rămâne pe televizorul tău. Pagina funcționează o singură dată, timp de 5 minute.",
@@ -485,6 +485,7 @@
  "{n} min ago": "acum {n} min",
  "{n} min left": "au rămas {n} min",
  "{n} ms": "{n} ms",
+ "{n} on the way": "Pe drum: {n}",
  "{on} of {total}": "{on} din {total}",
  "{time} left": "mai sunt {time}",
  "{url}, code {code}": "{url}, cod {code}",

@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n} meer",
  ", selected": ", geselecteerd",
  ". In use": ". In gebruik",
  "12 hours": "12 uur",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "De tv is bijgewerkt; Free My TV staat nog aan.",
  "The TV's factory home screen": "Het fabrieksstartscherm van de tv",
  "The code expired. Press OK for a new one.": "De code is verlopen. Druk op OK voor een nieuwe.",
+ "The doormat has the day off.": "De deurmat heeft vrij.",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "De sleutel zorgt voor de aanbevelingen: wat populair is in je streaming-apps, met hun foto's op de schermbeveiliging.",
  "The key makes a pick open the title's page in its app, where the app allows it.": "Met de sleutel opent een tip de pagina van de titel in de app, als de app dat toestaat.",
  "The key stays on your TV. This page works once, for 5 minutes.": "De sleutel blijft op je tv. Deze pagina werkt één keer, 5 minuten lang.",
@@ -485,6 +485,7 @@
  "{n} min ago": "{n} min geleden",
  "{n} min left": "nog {n} min",
  "{n} ms": "{n} ms",
+ "{n} on the way": "{n} onderweg",
  "{on} of {total}": "{on} van {total}",
  "{time} left": "nog {time}",
  "{url}, code {code}": "{url}, code {code}",

@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n} ακόμη",
  ", selected": ", επιλεγμένο",
  ". In use": ". Σε χρήση",
  "12 hours": "12 ώρες",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "Η τηλεόραση ενημερώθηκε· το Free My TV παραμένει ενεργό.",
  "The TV's factory home screen": "Η εργοστασιακή αρχική οθόνη της TV",
  "The code expired. Press OK for a new one.": "Ο κωδικός έληξε. Πατήστε OK για νέο.",
+ "The doormat has the day off.": "Το χαλάκι έχει ρεπό.",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "Το κλειδί φέρνει τις προτάσεις: ό,τι είναι δημοφιλές στις εφαρμογές streaming σας, με τις φωτογραφίες τους στην προφύλαξη οθόνης.",
  "The key makes a pick open the title's page in its app, where the app allows it.": "Με το κλειδί, μια πρόταση ανοίγει τη σελίδα του τίτλου στην εφαρμογή του, όπου το επιτρέπει η εφαρμογή.",
  "The key stays on your TV. This page works once, for 5 minutes.": "Το κλειδί μένει στην τηλεόρασή σας. Η σελίδα λειτουργεί μία φορά, για 5 λεπτά.",
@@ -485,6 +485,7 @@
  "{n} min ago": "πριν από {n} λ.",
  "{n} min left": "απομένουν {n} λ.",
  "{n} ms": "{n} ms",
+ "{n} on the way": "Καθ' οδόν: {n}",
  "{on} of {total}": "{on} από {total}",
  "{time} left": "απομένουν {time}",
  "{url}, code {code}": "{url}, κωδικός {code}",

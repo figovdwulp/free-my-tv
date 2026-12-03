@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n} أخرى",
  ", selected": "، محدّد",
  ". In use": ". قيد الاستخدام",
  "12 hours": "١٢ ساعة",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "تم تحديث التلفزيون؛ وما زال Free My TV يعمل.",
  "The TV's factory home screen": "الشاشة الرئيسية الأصلية للتلفزيون",
  "The code expired. Press OK for a new one.": "انتهت صلاحية الرمز. اضغط OK للحصول على رمز جديد.",
+ "The doormat has the day off.": "ممسحة الباب في إجازة اليوم.",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "المفتاح يجلب الترشيحات: الأكثر رواجًا في تطبيقات البث لديك، مع صورها على شاشة التوقف.",
  "The key makes a pick open the title's page in its app, where the app allows it.": "بالمفتاح يفتح الترشيح صفحة العنوان في تطبيقه، حيث يسمح التطبيق بذلك.",
  "The key stays on your TV. This page works once, for 5 minutes.": "يبقى المفتاح على تلفزيونك. تعمل هذه الصفحة مرة واحدة ولمدة 5 دقائق.",
@@ -485,6 +485,7 @@
  "{n} min ago": "قبل {n} د",
  "{n} min left": "متبقٍ {n} د",
  "{n} ms": "{n} ms",
+ "{n} on the way": "في الطريق: {n}",
  "{on} of {total}": "{on} من {total}",
  "{time} left": "المتبقي {time}",
  "{url}, code {code}": "{url}، الرمز {code}",

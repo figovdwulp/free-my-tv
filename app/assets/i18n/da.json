@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n} mere",
  ", selected": ", valgt",
  ". In use": ". I brug",
  "12 hours": "12 timer",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "Tv'et er opdateret; Free My TV er stadig slået til.",
  "The TV's factory home screen": "Tv'ets startskærm fra fabrikken",
  "The code expired. Press OK for a new one.": "Koden er udløbet. Tryk OK for en ny.",
+ "The doormat has the day off.": "Dørmåtten har fri.",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "Nøglen giver anbefalingerne: det populære i dine streamingapps, med deres billeder på pauseskærmen.",
  "The key makes a pick open the title's page in its app, where the app allows it.": "Med nøglen åbner et forslag titlens side i appen, hvis appen tillader det.",
  "The key stays on your TV. This page works once, for 5 minutes.": "Nøglen bliver på dit tv. Siden virker én gang, i 5 minutter.",
@@ -485,6 +485,7 @@
  "{n} min ago": "for {n} min siden",
  "{n} min left": "{n} min tilbage",
  "{n} ms": "{n} ms",
+ "{n} on the way": "{n} på vej",
  "{on} of {total}": "{on} af {total}",
  "{time} left": "{time} tilbage",
  "{url}, code {code}": "{url}, kode {code}",

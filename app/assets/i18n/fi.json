@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n} lisää",
  ", selected": ", valittu",
  ". In use": ". Käytössä",
  "12 hours": "12 tuntia",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "Televisio päivitettiin; Free My TV on yhä päällä.",
  "The TV's factory home screen": "Television tehtaan aloitusnäyttö",
  "The code expired. Press OK for a new one.": "Koodi vanheni. Paina OK saadaksesi uuden.",
+ "The doormat has the day off.": "Ovimatolla on vapaapäivä.",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "Avain tuo suositukset: suoratoistosovellustesi suosituimmat, kuvineen näytönsäästäjään.",
  "The key makes a pick open the title's page in its app, where the app allows it.": "Avaimen avulla suositus avaa nimikkeen sivun sovelluksessa, jos sovellus sallii sen.",
  "The key stays on your TV. This page works once, for 5 minutes.": "Avain jää televisioosi. Tämä sivu toimii kerran, 5 minuutin ajan.",
@@ -485,6 +485,7 @@
  "{n} min ago": "{n} min sitten",
  "{n} min left": "{n} min jäljellä",
  "{n} ms": "{n} ms",
+ "{n} on the way": "{n} tulossa",
  "{on} of {total}": "{on}/{total}",
  "{time} left": "{time} jäljellä",
  "{url}, code {code}": "{url}, koodi {code}",

@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n} more",
  ", selected": ", selected",
  ". In use": ". In use",
  "12 hours": "12 hours",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "The TV was updated; Free My TV is still on.",
  "The TV's factory home screen": "The TV's factory home screen",
  "The code expired. Press OK for a new one.": "The code expired. Press OK for a new one.",
+ "The doormat has the day off.": "The doormat has the day off.",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.",
  "The key makes a pick open the title's page in its app, where the app allows it.": "The key makes a pick open the title's page in its app, where the app allows it.",
  "The key stays on your TV. This page works once, for 5 minutes.": "The key stays on your TV. This page works once, for 5 minutes.",
@@ -485,6 +485,7 @@
  "{n} min ago": "{n} min ago",
  "{n} min left": "{n} min left",
  "{n} ms": "{n} ms",
+ "{n} on the way": "{n} on the way",
  "{on} of {total}": "{on} of {total}",
  "{time} left": "{time} left",
  "{url}, code {code}": "{url}, code {code}",

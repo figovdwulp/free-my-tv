@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n}개 더",
  ", selected": ", 선택됨",
  ". In use": ". 사용 중",
  "12 hours": "12시간",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "TV가 업데이트되었습니다. Free My TV는 계속 켜져 있습니다.",
  "The TV's factory home screen": "TV의 출고 시 홈 화면",
  "The code expired. Press OK for a new one.": "코드가 만료되었습니다. 새 코드를 받으려면 OK를 누르세요.",
+ "The doormat has the day off.": "현관 매트는 오늘 휴무예요.",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "이 키로 추천을 받을 수 있습니다: 사용 중인 스트리밍 앱의 인기 작품과 화면 보호기의 사진입니다.",
  "The key makes a pick open the title's page in its app, where the app allows it.": "이 키가 있으면 앱이 지원하는 경우 추천 항목이 앱에서 작품 페이지를 엽니다.",
  "The key stays on your TV. This page works once, for 5 minutes.": "키는 TV에만 저장됩니다. 이 페이지는 5분 동안 한 번만 사용할 수 있습니다.",
@@ -485,6 +485,7 @@
  "{n} min ago": "{n}분 전",
  "{n} min left": "{n}분 남음",
  "{n} ms": "{n}ms",
+ "{n} on the way": "배송 중 {n}",
  "{on} of {total}": "{total}개 중 {on}개",
  "{time} left": "{time} 남음",
  "{url}, code {code}": "{url}, 코드 {code}",

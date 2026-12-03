@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n} ďalšie",
  ", selected": ", vybraté",
  ". In use": ". Používa sa",
  "12 hours": "12 hodín",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "Televízor bol aktualizovaný; Free My TV zostáva zapnuté.",
  "The TV's factory home screen": "Výrobná plocha televízora",
  "The code expired. Press OK for a new one.": "Platnosť kódu vypršala. Stlačte OK pre nový.",
+ "The doormat has the day off.": "Rohožka má voľno.",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "Kľúč prináša tipy: čo je populárne vo vašich streamovacích aplikáciách, s ich fotkami na šetriči obrazovky.",
  "The key makes a pick open the title's page in its app, where the app allows it.": "Vďaka kľúču tip otvorí stránku titulu v aplikácii, ak to aplikácia umožňuje.",
  "The key stays on your TV. This page works once, for 5 minutes.": "Kľúč zostane vo vašom televízore. Táto stránka funguje raz, 5 minút.",
@@ -485,6 +485,7 @@
  "{n} min ago": "pred {n} min",
  "{n} min left": "zostáva {n} min",
  "{n} ms": "{n} ms",
+ "{n} on the way": "Na ceste: {n}",
  "{on} of {total}": "{on} z {total}",
  "{time} left": "zostáva {time}",
  "{url}, code {code}": "{url}, kód {code}",

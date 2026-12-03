@@ -996,6 +996,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         rainPaint.setTextAlign(Paint.Align.RIGHT);
         cardDimRight = Ui.text(Ui.medium, 21 * k, 0x99FFFFFF);
         cardDimRight.setTextAlign(Paint.Align.RIGHT);
+        pkCode = Ui.numbers(Ui.semibold, 50 * k, 0xFFFFFFFF);
+        pkCode.setLetterSpacing(0.12f);
+        pkSub = Ui.text(Ui.medium, 22 * k, 0xADFFFFFF);
         bigTemp = Ui.numbers(Ui.light, 100 * k, 0xFFFFFFFF);
         hourPaint = Ui.numbers(Ui.medium, 22 * k, 0xADFFFFFF);
         hourPaint.setTextAlign(Paint.Align.CENTER);
@@ -2290,44 +2293,70 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         else drawPakkie(c, r);
     }
 
-    /** The packages still to come (never surprises or private ones: Pakkie leaves them out), or how to link it. */
+    private Paint pkCode, pkSub;
+
+    /**
+     * The packages still to come (never surprises or private ones: Pakkie leaves them out), each with a round badge:
+     * green today, orange waiting at a pickup point, red a problem, glass on the way. Not linked yet: the code to type.
+     */
     private void drawPakkie(Canvas c, RectF r) {
-        float x = r.left + 34 * k, right = r.right - 34 * k;
-        c.drawText("Pakkie", x, r.top + 54 * k, cardTitle);
+        float x = r.left + 34 * k, right = r.right - 34 * k, head = r.top + 54 * k;
+        int ink = drawerInk(0.95f);
+        Symbols.draw(getContext(), c, "package_2", x + 12 * k, head - Ui.halfCap(cardTitle), 24 * k, cardTitle.getColor());
+        c.drawText("Pakkie", x + 34 * k, head, cardTitle);
         if (!Pakkie.loaded) return;
         if (!Pakkie.linked) {
             String code = Pakkie.code();
             if (code.isEmpty()) return;
-            c.drawText(Ui.tr("Link this TV in Pakkie:"), x, r.top + 116 * k, cardText);
-            c.drawText(Ui.tr("Settings → Home → TV"), x, r.top + 158 * k, cardDim);
-            c.drawText(code, x, r.top + 236 * k, bigTemp);
+            c.drawText(Ui.tr("Link this TV in Pakkie:"), x, r.top + 112 * k, cardText);
+            c.drawText(Ui.tr("Settings → Home → TV"), x, r.top + 146 * k, cardDim);
+            pkCode.setColor(ink);
+            float cw = pkCode.measureText(code);
+            tmp.set(x, r.top + 172 * k, x + cw + 48 * k, r.top + 252 * k);
+            fill.setShader(null);
+            fill.setColor(tone(0x14000000, 0x1FFFFFFF));
+            c.drawRoundRect(tmp, 22 * k, 22 * k, fill);
+            c.drawText(code, tmp.left + 24 * k, tmp.centerY() + Ui.halfCap(pkCode), pkCode);
             return;
         }
         List<Pakkie.Item> list = Pakkie.items;
         if (list.isEmpty()) {
-            c.drawText(Ui.tr("Nothing on the way"), x, r.top + 116 * k, cardDim);
+            float cy = r.top + 176 * k;
+            fill.setShader(null);
+            fill.setColor(tone(0x10000000, 0x1AFFFFFF));
+            c.drawCircle(x + 46 * k, cy, 46 * k, fill);
+            Symbols.draw(getContext(), c, "package_2", x + 46 * k, cy, 44 * k, Ui.alpha(ink, 0.55f));
+            c.drawText(Ui.tr("Nothing on the way"), x + 116 * k, cy - 6 * k, cardText);
+            c.drawText(Ui.tr("The doormat has the day off."), x + 116 * k, cy + 30 * k, cardDim);
             return;
         }
-        int rows = Math.min(list.size(), 4), more = Pakkie.count - rows;
-        if (more > 0 && rows == 4) {
-            rows = 3;
-            more = Pakkie.count - 3;
-        }
+        c.drawText(Ui.trf("{n} on the way", "n", Pakkie.count), right, head, cardDimRight);
+        int rows = Math.min(list.size(), 3);
         for (int j = 0; j < rows; j++) {
             Pakkie.Item it = list.get(j);
-            float base = r.top + (112 + 54 * j) * k;
-            float lineW = Math.min(cardDimRight.measureText(it.line), (right - x) * 0.5f);
-            fitPaint.set(cardDimRight);
-            String line = TextUtils.ellipsize(it.line, fitPaint, lineW, TextUtils.TruncateAt.END).toString();
+            float cy = r.top + (110 + 72 * j) * k, bx = x + 26 * k;
+            int accent = 0;
+            String symbol = "local_shipping";
+            if ("pickup".equals(it.kind)) {
+                accent = tone(0xFFC93400, 0xFFFF9F0A);
+                symbol = "storefront";
+            } else if ("problem".equals(it.kind)) {
+                accent = tone(0xFFD70015, 0xFFFF453A);
+                symbol = "error";
+            } else if (it.today) {
+                accent = tone(0xFF248A3D, 0xFF30D158);
+            }
+            fill.setShader(null);
+            fill.setColor(accent != 0 ? accent : tone(0x14000000, 0x1FFFFFFF));
+            c.drawCircle(bx, cy, 26 * k, fill);
+            Symbols.draw(getContext(), c, symbol, bx, cy, 26 * k, accent != 0 ? WHITE : ink);
+            float tx = x + 68 * k, room = right - tx;
             fitPaint.set(cardText);
-            String title = TextUtils.ellipsize(it.title, fitPaint, right - x - lineW - 24 * k, TextUtils.TruncateAt.END).toString();
-            c.drawText(title, x, base, cardText);
-            int dim = cardDimRight.getColor();
-            if (it.today) cardDimRight.setColor(cardText.getColor());
-            c.drawText(line, right, base, cardDimRight);
-            cardDimRight.setColor(dim);
+            c.drawText(TextUtils.ellipsize(it.title, fitPaint, room, TextUtils.TruncateAt.END).toString(), tx, cy - 4 * k, cardText);
+            pkSub.setColor(accent != 0 ? accent : tone(L_DIM, 0xADFFFFFF));
+            fitPaint.set(pkSub);
+            c.drawText(TextUtils.ellipsize(it.line, fitPaint, room, TextUtils.TruncateAt.END).toString(), tx, cy + 26 * k, pkSub);
         }
-        if (more > 0) c.drawText(Ui.trf("+{n} more", "n", more), x, r.top + (112 + 54 * rows) * k, cardDim);
     }
 
     /** Square drawer button: symbol and name; an input with no device is dimmed. Focused: white, with dark text. */

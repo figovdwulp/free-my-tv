@@ -1,5 +1,4 @@
 {
- "+{n} more": "+{n} nữa",
  ", selected": ", đã chọn",
  ". In use": ". Đang dùng",
  "12 hours": "12 giờ",
@@ -319,6 +318,7 @@
  "The TV was updated; Free My TV is still on.": "TV đã cập nhật; Free My TV vẫn đang bật.",
  "The TV's factory home screen": "Màn hình chính gốc của TV",
  "The code expired. Press OK for a new one.": "Mã đã hết hạn. Nhấn OK để lấy mã mới.",
+ "The doormat has the day off.": "Tấm thảm chùi chân được nghỉ.",
  "The key brings the picks: what's trending on your streaming apps, with their photos on the screensaver.": "Khóa này mang lại đề xuất: những gì đang thịnh hành trên các ứng dụng xem phim của bạn, kèm ảnh trên trình bảo vệ màn hình.",
  "The key makes a pick open the title's page in its app, where the app allows it.": "Với khóa này, mục đề xuất sẽ mở trang của nội dung trong ứng dụng, nếu ứng dụng cho phép.",
  "The key stays on your TV. This page works once, for 5 minutes.": "Khóa được giữ trên TV của bạn. Trang này chỉ dùng một lần, trong 5 phút.",
@@ -485,6 +485,7 @@
  "{n} min ago": "{n} phút trước",
  "{n} min left": "còn {n} phút",
  "{n} ms": "{n} ms",
+ "{n} on the way": "{n} đang đến",
  "{on} of {total}": "{on}/{total}",
  "{time} left": "còn {time}",
  "{url}, code {code}": "{url}, mã {code}",

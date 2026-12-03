@@ -32,9 +32,14 @@ final class Pakkie {
     private Pakkie() {}
 
     static final class Item {
-        final String title, line;
+        final String title, line, kind;   // kind: "today", "pickup", "problem" or "way"
         final boolean today;
-        Item(String title, String line, boolean today) { this.title = title; this.line = line; this.today = today; }
+        Item(String title, String line, String kind, boolean today) {
+            this.title = title;
+            this.line = line;
+            this.kind = kind;
+            this.today = today;
+        }
     }
 
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -77,7 +82,7 @@ final class Pakkie {
                 JSONArray a = o.optJSONArray("items");
                 for (int i = 0; a != null && i < a.length(); i++) {
                     JSONObject x = a.getJSONObject(i);
-                    list.add(new Item(x.optString("title"), x.optString("line"), x.optBoolean("today")));
+                    list.add(new Item(x.optString("title"), x.optString("line"), x.optString("kind"), x.optBoolean("today")));
                 }
                 linked = nowLinked;
                 items = Collections.unmodifiableList(list);
@@ -101,7 +106,7 @@ final class Pakkie {
 
     private static int titlesHash(List<Item> list) {
         int h = 1;
-        for (Item it : list) h = h * 31 + (it.title + "|" + it.line).hashCode();
+        for (Item it : list) h = h * 31 + (it.title + "|" + it.line + "|" + it.kind).hashCode();
         return h;
     }
 
