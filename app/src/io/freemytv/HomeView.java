@@ -4220,21 +4220,19 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private String greeting = "";
     private int greetingKey = Integer.MIN_VALUE;
 
-    /** "Good evening, Figo · 6°" with greeting_name (made again when the hour, the temperature or the language changes); else "For You". */
+    /** "Good evening, Figo · 21:05" with greeting_name (made again when the minute or the language changes); else "For You". */
     private String forYou() {
         String name = Config.GREETING_NAME.trim();
         if (name.isEmpty()) return Ui.tr("For You");
         int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
-        HomeData.Weather wx = data.weather;
-        boolean temp = Prefs.weather() && !Double.isNaN(wx.temp);
-        int key = (hour * 1000 + (temp ? (int) Math.round(wx.temp) + 500 : 999)) * 31 + Ui.generation;
-        if (key != greetingKey) {
+        int key = (clockText.hashCode() * 31 + hour) * 31 + Ui.generation;
+        if (key != greetingKey || greeting == null) {
             greetingKey = key;
             String hello = hour >= 5 && hour < 12 ? Ui.trf("Good morning, {name}", "name", name)
                     : hour >= 12 && hour < 18 ? Ui.trf("Good afternoon, {name}", "name", name)
                     : hour >= 18 ? Ui.trf("Good evening, {name}", "name", name)
                     : Ui.trf("Good night, {name}", "name", name);
-            greeting = temp ? hello + " \u00B7 " + HomeData.degrees(wx.temp) : hello;
+            greeting = clockText.isEmpty() ? hello : hello + " \u00B7 " + clockText;
         }
         return greeting;
     }
