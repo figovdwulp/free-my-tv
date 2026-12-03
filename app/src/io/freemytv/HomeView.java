@@ -692,6 +692,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     void resume() {
         if (running) return;
         running = true;
+        readPakkie();
         checkNight(false);
         boolean h24 = Ui.h24();
         if (h24 != clock24) {   // 12/24 hours changed (the TV's or the Clock row's): the clock and the drawer's times again
@@ -2139,7 +2140,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             x += tw + gap;
         }
         float cardsTop = CARDS_TOP * k, split = left + (right - left) * 0.585f;
-        boolean wx = Prefs.weather(), qt = Prefs.quotes() && HomeData.active().length > 0;
+        // Pakkie, when built with pakkie_url, takes the second card (the crypto prices' place).
+        boolean wx = Prefs.weather(), qt = Pakkie.on() || Prefs.quotes() && HomeData.active().length > 0;
         // A card that is off gives its room to the other one.
         weatherCard.set(left, cardsTop, qt ? split - 16 * k : right, cardsTop + CARDS_H * k);
         quotesCard.set(wx ? split + 16 * k : left, cardsTop, right, cardsTop + CARDS_H * k);
@@ -2166,6 +2168,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         for (int i = 0; i < drawerFocus.length; i++) drawerFocus[i].snap(i == drawerIndex ? 1 : 0);
         drawerDirty = true;
         readHome();
+        readPakkie();
     }
 
     private void closeDrawer() {
@@ -2174,6 +2177,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         zone = Z_SHELF;
         for (Spring f : drawerFocus) f.snap(0);   // the drawer goes away: its focus doesn't need to animate
         handler.removeCallbacks(homeTick);
+        handler.removeCallbacks(pakkieTick);
         if (!shelf.isEmpty() && drawerIndex < drawerRects.length) shelfIndex = nearest(tileRects, drawerRects[drawerIndex].centerX());
     }
 
@@ -2260,7 +2264,70 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         for (int i = 0; i < drawerItems.size(); i++) if (i != top) drawDrawerTile(c, i);
         if (top >= 0) drawDrawerTile(c, top);
         if (Prefs.weather()) drawWeatherCard(c, weatherCard);
-        if (Prefs.quotes() && HomeData.active().length > 0) drawQuotesCard(c, quotesCard);
+        if (Pakkie.on()) drawPakkieCard(c, quotesCard);
+        else if (Prefs.quotes() && HomeData.active().length > 0) drawQuotesCard(c, quotesCard);
+    }
+
+    // MARK: - Pakkie
+
+    /** Asks Pakkie for the packages on its own thread (when the last answer is old enough), again while the drawer shows. */
+    private void readPakkie() {
+        if (!Pakkie.on()) return;
+        Pakkie.refresh(getContext(), () -> {
+            if (!running) return;
+            drawerDirty = true;
+            wake();
+        });
+        handler.removeCallbacks(pakkieTick);
+        if (drawerOpen) handler.postDelayed(pakkieTick, Pakkie.linked ? 60_000 : 20_000);
+    }
+
+    private final Runnable pakkieTick = this::readPakkie;
+
+    private void drawPakkieCard(Canvas c, RectF r) {
+        drawerCard(c, r);
+        if (Ui.LEGACY) quotesSnapshot.draw(c, r, drawerCardsKey(), cc -> drawPakkie(cc, r));
+        else drawPakkie(c, r);
+    }
+
+    /** The packages still to come (never surprises or private ones: Pakkie leaves them out), or how to link it. */
+    private void drawPakkie(Canvas c, RectF r) {
+        float x = r.left + 34 * k, right = r.right - 34 * k;
+        c.drawText("Pakkie", x, r.top + 54 * k, cardTitle);
+        if (!Pakkie.loaded) return;
+        if (!Pakkie.linked) {
+            String code = Pakkie.code();
+            if (code.isEmpty()) return;
+            c.drawText(Ui.tr("Link this TV in Pakkie:"), x, r.top + 116 * k, cardText);
+            c.drawText(Ui.tr("Settings → Home → TV"), x, r.top + 158 * k, cardDim);
+            c.drawText(code, x, r.top + 236 * k, bigTemp);
+            return;
+        }
+        List<Pakkie.Item> list = Pakkie.items;
+        if (list.isEmpty()) {
+            c.drawText(Ui.tr("Nothing on the way"), x, r.top + 116 * k, cardDim);
+            return;
+        }
+        int rows = Math.min(list.size(), 4), more = Pakkie.count - rows;
+        if (more > 0 && rows == 4) {
+            rows = 3;
+            more = Pakkie.count - 3;
+        }
+        for (int j = 0; j < rows; j++) {
+            Pakkie.Item it = list.get(j);
+            float base = r.top + (112 + 54 * j) * k;
+            float lineW = Math.min(cardDimRight.measureText(it.line), (right - x) * 0.5f);
+            fitPaint.set(cardDimRight);
+            String line = TextUtils.ellipsize(it.line, fitPaint, lineW, TextUtils.TruncateAt.END).toString();
+            fitPaint.set(cardText);
+            String title = TextUtils.ellipsize(it.title, fitPaint, right - x - lineW - 24 * k, TextUtils.TruncateAt.END).toString();
+            c.drawText(title, x, base, cardText);
+            int dim = cardDimRight.getColor();
+            if (it.today) cardDimRight.setColor(cardText.getColor());
+            c.drawText(line, right, base, cardDimRight);
+            cardDimRight.setColor(dim);
+        }
+        if (more > 0) c.drawText(Ui.trf("+{n} more", "n", more), x, r.top + (112 + 54 * rows) * k, cardDim);
     }
 
     /** Square drawer button: symbol and name; an input with no device is dimmed. Focused: white, with dark text. */
@@ -2418,7 +2485,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
      * sunrise and sunset, "12 min ago").
      */
     private String drawerCardsKey() {
-        return data.weatherAt + "|" + data.pricesAt + "|" + Prefs.version + "|" + Ui.language + "|"
+        return data.weatherAt + "|" + data.pricesAt + "|" + Pakkie.stamp + "|" + Prefs.version + "|" + Ui.language + "|"
                 + Float.floatToIntBits(dark()) + "|" + System.currentTimeMillis() / 60_000;
     }
 
