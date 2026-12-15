@@ -1,7 +1,10 @@
 package io.freemytv;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -50,6 +53,10 @@ public class HomeActivity extends Activity {
         }
         Ui.init(this);
         home = new HomeView(this);
+        // Standby, whatever was in front (a screensaver first, another app): the home screen waits to fade in.
+        IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        screen.addAction(Intent.ACTION_SCREEN_ON);
+        registerReceiver(screenWatch, screen);
         setContentView(home);
         getWindow().setBackgroundDrawable(null);
         if (wantsAllApps(getIntent())) home.showAllApps();
@@ -103,7 +110,11 @@ public class HomeActivity extends Activity {
             return;
         }
         if (home != null) home.resume();
-        if (home != null) home.wakeUp();   // back from standby (or Home after it): the screen comes up softly
+        // Just back from standby: the screen comes up softly. Later (Home from an app the TV woke into): at once.
+        if (home != null) {
+            if (SystemClock.elapsedRealtime() - screenOnAt < 4000) home.wakeUp();
+            else home.wakeNow();
+        }
         if (Hue.on() && Hue.active(this)) FilmNight.end(this);   // back home: movie night is over, the lights as they were
         if (liveDark && home != null) {   // the screen came on with the home screen in front
             liveDark = false;
@@ -120,8 +131,6 @@ public class HomeActivity extends Activity {
             liveDark = power != null && !power.isInteractive();
         }
         if (home != null) home.pause();
-        PowerManager pm = getSystemService(PowerManager.class);
-        if (home != null && pm != null && !pm.isInteractive()) home.prepareWake();   // going to standby
         super.onPause();
     }
 
@@ -152,7 +161,25 @@ public class HomeActivity extends Activity {
     private long lastHome;
     private static final long TWICE_MS = 700;
 
+    private long screenOnAt;
+
+    private final BroadcastReceiver screenWatch = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (home == null) return;
+            if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) {
+                home.prepareWake();
+                return;
+            }
+            screenOnAt = SystemClock.elapsedRealtime();
+            if (resumed) home.wakeUp();   // the screen came on with us in front, without a pause in between
+        }
+    };
+
     @Override protected void onDestroy() {
+        try {
+            unregisterReceiver(screenWatch);
+        } catch (IllegalArgumentException ignored) {   // the crash notice never registered it
+        }
         if (home != null) {
             home.removeCallbacks(powerOnLive);
             home.destroy();

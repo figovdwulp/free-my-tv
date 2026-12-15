@@ -807,22 +807,36 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private boolean waking;
 
-    /** Going to standby: the home screen waits, a little smaller and see-through, for the screen to come back on. */
+    /** Shown at once: the screen has been on a while (the TV woke into another app, and Home came later). */
+    void wakeNow() {
+        if (!waking) return;
+        waking = false;
+        animate().cancel();
+        setAlpha(1f);
+        setScaleX(1f);
+        setScaleY(1f);
+    }
+
+    /** Going to standby: the home screen waits, dark and a touch larger, for the screen to come back on. */
     void prepareWake() {
         animate().cancel();
         waking = true;
         setAlpha(0f);
-        setScaleX(0.94f);
-        setScaleY(0.94f);
-        setTranslationY(24 * k);
+        setScaleX(1.04f);
+        setScaleY(1.04f);
     }
 
-    /** The screen came on with the home screen in front: it grows into place with a small bounce, in half a second. */
+    /**
+     * The screen came on with the home screen in front: it fades in from black and settles into place, slowly at the end.
+     * It starts after a short wait: a TV's backlight comes on a moment after Android says the screen is on, and a fade
+     * that ran before it would never be seen.
+     */
     void wakeUp() {
         if (!waking) return;
         waking = false;
-        animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(520)
-                .setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).withLayer().start();
+        animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(450).setDuration(1100)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).withLayer()
+                .withEndAction(() -> animate().setStartDelay(0)).start();
     }
 
     /** The tab Home opens on: Continue Watching after watching something in the past day, else YouTube. */
@@ -996,6 +1010,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         rainPaint.setTextAlign(Paint.Align.RIGHT);
         cardDimRight = Ui.text(Ui.medium, 21 * k, 0x99FFFFFF);
         cardDimRight.setTextAlign(Paint.Align.RIGHT);
+        focusRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+        focusRing.setStyle(Paint.Style.STROKE);
+        focusRing.setStrokeWidth(4 * k);
+        shelfName = Ui.text(Ui.semibold, 24 * k, 0xFFFFFFFF);
+        shelfName.setTextAlign(Paint.Align.CENTER);
         pkCode = Ui.numbers(Ui.semibold, 50 * k, 0xFFFFFFFF);
         pkCode.setLetterSpacing(0.12f);
         pkSub = Ui.text(Ui.medium, 22 * k, 0xADFFFFFF);
@@ -1918,6 +1937,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             }
         }
         if (!reorderTop && liftIndex >= 0 && liftIndex < shelf.size() && moveLift.value > 0.02f) top = liftIndex;
+        shelfDim = Ui.clamp(most > 0.02f ? most : 0);
         int last = Math.min(shelf.size(), shelfFirst + shelfVisible);
         // Scrolling, tiles slide in and out through the glass's sides (only those that show any part are drawn). Only
         // then: on a shelf that fits, the clip would cut the end tiles' shadows in a straight line.
@@ -2018,6 +2038,23 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             drawLogo(c, it, cell, s, 0);
         } else {
             if (it.tile != null) roundImage(c, it.tile, it.tileShader, cell, r);
+        }
+        // Which app is chosen, at a glance: the others step back, the chosen one gets a ring and its name below.
+        float dim = shelfDim * (1 - fc);
+        if (dim > 0.01f) {
+            tileFill.setShader(null);
+            tileFill.setColor(Ui.alpha(0xFF000000, 0.45f * dim));
+            c.drawRoundRect(cell, r, r, tileFill);
+        }
+        if (fc > 0.01f) {
+            float o = 8 * k * s;
+            tmp.set(cell.left - o, cell.top - o, cell.right + o, cell.bottom + o);
+            focusRing.setColor(Ui.alpha(tone(INK, WHITE), fc));
+            c.drawRoundRect(tmp, r + o, r + o, focusRing);
+            if (it.label != null && !it.label.isEmpty()) {
+                shelfName.setColor(Ui.alpha(tone(INK, WHITE), fc));
+                c.drawText(it.label, cell.centerX(), tmp.bottom + 30 * k, shelfName);
+            }
         }
     }
 
@@ -2293,7 +2330,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         else drawPakkie(c, r);
     }
 
-    private Paint pkCode, pkSub;
+    private Paint pkCode, pkSub, focusRing, shelfName;
+    /** How far the shelf's focus has come in (0 to 1): the other apps dim that much. */
+    private float shelfDim;
 
     /**
      * The packages still to come (never surprises or private ones: Pakkie leaves them out), each with a round badge:
