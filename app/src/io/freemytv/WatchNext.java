@@ -30,7 +30,7 @@ final class WatchNext {
     private static final String WRITE_EPG = "com.android.providers.tv.permission.WRITE_EPG_DATA";
     static final int PER_APP = 2, MAX = 12;
     /** Older than this (last watched, or first seen) leaves the row: 14 days. */
-    static final long RECENT = 14 * 24 * 3600_000L;
+    static final long RECENT = 30 * 24 * 3600_000L;
     /** Channel names that mean "continue watching" (apps name their own channel). */
     private static final Set<String> CHANNEL_NAMES = new HashSet<>(java.util.Arrays.asList(
             "continue watching", "seguir viendo", "continuar viendo", "continuar assistindo", "continue assistindo"));
@@ -41,6 +41,7 @@ final class WatchNext {
         long duration, position, engaged;
         long firstSeen;                 // when the home screen first saw it (for rows that don't say when it was watched)
         boolean fresh;                  // Watch Next's "new episode" type: a new episode came out
+        boolean appSaysWhen;            // the app gave its own last-watched time (not our guess from the position)
         String intent;
         final Uri pictureUri;
         final String pictureKey, bannerKey;
@@ -98,10 +99,10 @@ final class WatchNext {
         Set<String> seen = new HashSet<>(), titles = new HashSet<>();
         long now = System.currentTimeMillis();
         for (Item it : all) {
-            // Only what was watched in the past RECENT (or first seen then, where the app doesn't say), and one card
-            // per series or film (its newest), whatever app it's in.
-            long at = it.engaged > 0 ? it.engaged : it.firstSeen;
-            if (at > 0 && now - at > RECENT) continue;
+            // Only what was watched in the past RECENT, and one card per series or film (its newest), whatever app it's
+            // in. An app that never says when (Stremio) keeps its own list: what's on it stays, however long ago it
+            // was first seen (going by that hid every Stremio title two weeks after the first look).
+            if (it.appSaysWhen && now - it.engaged > RECENT) continue;
             if (!titles.add(it.title.trim().toLowerCase(Locale.ROOT))) continue;
             String key = it.pkg + "|" + (it.intent != null ? it.intent : it.title);
             int n = perApp.containsKey(it.pkg) ? perApp.get(it.pkg) : 0;
@@ -280,6 +281,7 @@ final class WatchNext {
                 it.duration = number(cur, TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS);
                 it.position = number(cur, TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS);
                 it.engaged = number(cur, TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS);
+                it.appSaysWhen = it.engaged > 0;
                 it.intent = text(cur, TvContract.WatchNextPrograms.COLUMN_INTENT_URI);
                 it.fresh = number(cur, TvContract.WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE)
                         == TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_NEW;
