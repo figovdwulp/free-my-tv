@@ -814,7 +814,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private android.animation.ValueAnimator wakeAnim;
     /** Milliseconds into the wake animation, or -1 when the layers rest in place. */
     private float wakeMs = -1;
-    private static final float WAKE_MS = 1100, WAKE_FADE_MS = 800;
+    private static final float WAKE_MS = 2000, WAKE_FADE_MS = 1300, WAKE_STAGE_MS = 1000;
 
     /** Going to standby: the home screen waits, all layers hidden, for the screen to come back on. */
     void prepareWake() {
@@ -836,7 +836,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (wakeAnim != null) wakeAnim.cancel();
         wakeAnim = android.animation.ValueAnimator.ofFloat(0, WAKE_MS);
         wakeAnim.setDuration((long) WAKE_MS);
-        wakeAnim.setStartDelay(450);
+        wakeAnim.setStartDelay(600);
         wakeAnim.setInterpolator(new android.view.animation.LinearInterpolator());
         wakeAnim.addUpdateListener(a -> {
             wakeMs = (float) a.getAnimatedValue();
@@ -860,9 +860,16 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         return 1 - u * u * u;
     }
 
-    /** How far a layer that starts `from` ms into the wake and takes 600 ms has come (1: in place). */
+    /** How far a layer that starts `from` ms into the wake has come, 0 to 1 (1: in place). */
     private float wakeStage(float from) {
-        return wakeMs < 0 ? 1 : easeOut((wakeMs - from) / 600);
+        return wakeMs < 0 ? 1 : Ui.clamp((wakeMs - from) / WAKE_STAGE_MS);
+    }
+
+    /** How far below its place a layer still is at stage `p`: it rises, goes a touch past and settles back. */
+    private float wakeRise(float p, float distance) {
+        if (p >= 1) return 0;
+        float c = 1.25f, u = p - 1;
+        return (1 - (1 + (c + 1) * u * u * u + c * u * u)) * distance;
     }
 
     /** The tab Home opens on: Continue Watching after watching something in the past day, else YouTube. */
@@ -1201,12 +1208,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         float home = 1 - s, top = home * (1 - smoothstep(0, 0.32f, dc));
         float shift = SHIFT * k;
         float lift = -d * shift;
-        // Waking from standby: the greeting and buttons rise into place first, the shelf after them.
-        float w1 = wakeStage(150), w2 = wakeStage(450);
-        show(heroLayer, top * w1, lift + (1 - w1) * 22 * k);
-        show(status, top * w1, lift + (1 - w1) * 22 * k);
-        show(platter, home * w2, lift + (1 - w2) * 34 * k);
-        show(tiles, home * w2, lift + (1 - w2) * 34 * k);
+        // Waking from standby, in turn as the screen fades in: the greeting and the picks, the round buttons, the shelf.
+        float w1 = wakeStage(300), w2 = wakeStage(550), w3 = wakeStage(900);
+        show(heroLayer, top * easeOut(w1), lift + wakeRise(w1, 46 * k));
+        show(status, top * easeOut(w2), lift + wakeRise(w2, 30 * k));
+        show(platter, home * easeOut(w3), lift + wakeRise(w3, 70 * k));
+        show(tiles, home * easeOut(w3), lift + wakeRise(w3, 70 * k));
         float da = home * smoothstep(0.1f, 0.6f, dc);
         drawerLayer.setTranslationY((1 - d) * shift);
         drawerLayer.setAlpha(da);
