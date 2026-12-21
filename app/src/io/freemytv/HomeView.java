@@ -811,26 +811,58 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         return waking;
     }
 
-    /** Going to standby: the home screen waits, dark and a touch larger, for the screen to come back on. */
+    private android.animation.ValueAnimator wakeAnim;
+    /** Milliseconds into the wake animation, or -1 when the layers rest in place. */
+    private float wakeMs = -1;
+    private static final float WAKE_MS = 1100, WAKE_FADE_MS = 800;
+
+    /** Going to standby: the home screen waits, all layers hidden, for the screen to come back on. */
     void prepareWake() {
-        animate().cancel();
+        if (wakeAnim != null) wakeAnim.cancel();
         waking = true;
+        wakeMs = 0;
         setAlpha(0f);
-        setScaleX(1.04f);
-        setScaleY(1.04f);
+        updateMotion();
     }
 
     /**
-     * The screen came on with the home screen in front: it fades in from black and settles into place, slowly at the end.
-     * It starts after a short wait: a TV's backlight comes on a moment after Android says the screen is on, and a fade
-     * that ran before it would never be seen.
+     * The screen came on with the home screen in front: the screen fades in from black, and as it does the layers
+     * settle in turn, the greeting and buttons first, then the shelf. It starts after a short wait: a TV's backlight
+     * comes on a moment after Android says the screen is on, and what ran before it would never be seen.
      */
     void wakeUp() {
         if (!waking) return;
         waking = false;
-        animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(450).setDuration(1100)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).withLayer()
-                .withEndAction(() -> animate().setStartDelay(0)).start();
+        if (wakeAnim != null) wakeAnim.cancel();
+        wakeAnim = android.animation.ValueAnimator.ofFloat(0, WAKE_MS);
+        wakeAnim.setDuration((long) WAKE_MS);
+        wakeAnim.setStartDelay(450);
+        wakeAnim.setInterpolator(new android.view.animation.LinearInterpolator());
+        wakeAnim.addUpdateListener(a -> {
+            wakeMs = (float) a.getAnimatedValue();
+            setAlpha(easeOut(wakeMs / WAKE_FADE_MS));
+            updateMotion();
+        });
+        wakeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) {
+                if (waking) return;   // cancelled by a new standby
+                wakeMs = -1;
+                setAlpha(1f);
+                updateMotion();
+            }
+        });
+        wakeAnim.start();
+    }
+
+    private static float easeOut(float x) {
+        x = Ui.clamp(x);
+        float u = 1 - x;
+        return 1 - u * u * u;
+    }
+
+    /** How far a layer that starts `from` ms into the wake and takes 600 ms has come (1: in place). */
+    private float wakeStage(float from) {
+        return wakeMs < 0 ? 1 : easeOut((wakeMs - from) / 600);
     }
 
     /** The tab Home opens on: Continue Watching after watching something in the past day, else YouTube. */
@@ -1169,10 +1201,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         float home = 1 - s, top = home * (1 - smoothstep(0, 0.32f, dc));
         float shift = SHIFT * k;
         float lift = -d * shift;
-        show(heroLayer, top, lift);
-        show(status, top, lift);
-        show(platter, home, lift);
-        show(tiles, home, lift);
+        // Waking from standby: the greeting and buttons rise into place first, the shelf after them.
+        float w1 = wakeStage(150), w2 = wakeStage(450);
+        show(heroLayer, top * w1, lift + (1 - w1) * 22 * k);
+        show(status, top * w1, lift + (1 - w1) * 22 * k);
+        show(platter, home * w2, lift + (1 - w2) * 34 * k);
+        show(tiles, home * w2, lift + (1 - w2) * 34 * k);
         float da = home * smoothstep(0.1f, 0.6f, dc);
         drawerLayer.setTranslationY((1 - d) * shift);
         drawerLayer.setAlpha(da);
