@@ -110,10 +110,12 @@ public class HomeActivity extends Activity {
             return;
         }
         if (home != null) home.resume();
-        // Just back from standby: the screen comes up softly. Later (Home from an app the TV woke into): at once.
-        if (home != null) {
-            if (SystemClock.elapsedRealtime() - screenOnAt < 4000) home.wakeUp();
-            else home.wakeNow();
+        resumedAt = SystemClock.elapsedRealtime();
+        // Back from standby: the screen comes up softly. A TCL resumes us ~0.1 s after the screen comes on, before the
+        // SCREEN_ON broadcast reaches us, so the pause and the stop decide here, and a late broadcast still can.
+        if (home != null && home.waitsToWake()) {
+            AppLog.w("wake: resumed after standby, fading in");
+            home.wakeUp();
         }
         if (Hue.on() && Hue.active(this)) FilmNight.end(this);   // back home: movie night is over, the lights as they were
         if (liveDark && home != null) {   // the screen came on with the home screen in front
@@ -131,7 +133,21 @@ public class HomeActivity extends Activity {
             liveDark = power != null && !power.isInteractive();
         }
         if (home != null) home.pause();
+        noteScreenOff("pause");
         super.onPause();
+    }
+
+    @Override protected void onStop() {
+        noteScreenOff("stop");
+        super.onStop();
+    }
+
+    /** Paused or stopped with the screen off: standby with the home screen in front, so it fades in on the way back. */
+    private void noteScreenOff(String when) {
+        PowerManager pm = getSystemService(PowerManager.class);
+        if (home == null || pm == null || pm.isInteractive() || home.waitsToWake()) return;
+        AppLog.w("wake: screen off at " + when);
+        home.prepareWake();
     }
 
     /** Home button pressed on the home screen: back to the entry state (focus on the first app, sheet closed). */
@@ -161,17 +177,31 @@ public class HomeActivity extends Activity {
     private long lastHome;
     private static final long TWICE_MS = 700;
 
-    private long screenOnAt;
+    private long resumedAt;
 
+    /**
+     * The screen going off and on. Either may arrive late (after the resume they go with), so: off while in front with
+     * the screen on again is stale and ignored; off while away (a screensaver in front) makes the home screen wait; on
+     * while in front fades in what waits, or, within 1.5 s of a resume, what was shown before the broadcast came.
+     */
     private final BroadcastReceiver screenWatch = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (home == null) return;
+            PowerManager pm = getSystemService(PowerManager.class);
+            boolean on = pm == null || pm.isInteractive();
             if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) {
-                home.prepareWake();
+                AppLog.w("wake: screen off" + (resumed ? " (in front)" : "") + (on ? ", already on again" : ""));
+                if (!on && !home.waitsToWake()) home.prepareWake();
                 return;
             }
-            screenOnAt = SystemClock.elapsedRealtime();
-            if (resumed) home.wakeUp();   // the screen came on with us in front, without a pause in between
+            long since = SystemClock.elapsedRealtime() - resumedAt;
+            AppLog.w("wake: screen on" + (resumed ? ", in front for " + since + " ms" : ""));
+            if (!resumed) return;
+            if (home.waitsToWake()) home.wakeUp();
+            else if (since < 1500) {
+                home.prepareWake();
+                home.wakeUp();
+            }
         }
     };
 

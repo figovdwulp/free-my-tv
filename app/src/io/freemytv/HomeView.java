@@ -807,14 +807,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private boolean waking;
 
-    /** Shown at once: the screen has been on a while (the TV woke into another app, and Home came later). */
-    void wakeNow() {
-        if (!waking) return;
-        waking = false;
-        animate().cancel();
-        setAlpha(1f);
-        setScaleX(1f);
-        setScaleY(1f);
+    boolean waitsToWake() {
+        return waking;
     }
 
     /** Going to standby: the home screen waits, dark and a touch larger, for the screen to come back on. */
